@@ -97,18 +97,23 @@ def _burns(sc: dict) -> List[tuple]:
             if m.get("type") == "burn"]
 
 
+def _span_msg(duration: float) -> str:
+    """The instants an event may take (DW-5, F5: no upper bound without an end date)."""
+    return f"the instant must lie in ]0, {duration:g}[ s" if math.isfinite(duration) else "the instant must be > 0 s"
+
+
 def check(sc: dict, ev: dict) -> List[str]:
     """The problems of the event ev against the (normalised) scenario sc; empty: it can be added."""
     err: List[str] = []
     kind, item = ev.get("kind"), ev.get("item")
     t = ev.get("t_s")
-    duration = float(sc["meta"]["duration_s"])
+    duration = scn.duration(sc)                    # (DW-5, F5: math.inf without an end date)
     if kind not in KINDS + SPAWN_KINDS:
         return [f"kind must be one of {', '.join(KINDS + SPAWN_KINDS)}"]
     if not isinstance(item, dict):
         return ["item: a dict is needed"]
     if not isinstance(t, (int, float)) or not (0.0 < float(t) < duration):
-        return [f"the instant must lie in ]0, {duration:g}[ s"]
+        return [_span_msg(duration)]
     t = float(t)
     if kind in SPAWN_KINDS:
         return _check_spawn(sc, ev)
@@ -291,10 +296,10 @@ def check_remove(sc: dict, evs: List[dict], ev: dict) -> List[str]:
     item = ev.get("item")
     if not isinstance(item, dict) or not isinstance(item.get("ref"), dict):
         return ["remove: item with a ref needed"]
-    duration = float(sc["meta"]["duration_s"])
+    duration = scn.duration(sc)                    # (DW-5, F5: math.inf without an end date)
     t = float(ev["t_s"])
     if not (0.0 < t < duration):
-        return [f"the instant must lie in ]0, {duration:g}[ s"]
+        return [_span_msg(duration)]
     key = _key(item["ref"])
     ln = next((x for x in lines(sc, evs) if x["key"] == key), None)
     if ln is None:

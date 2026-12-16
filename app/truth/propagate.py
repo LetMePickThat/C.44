@@ -130,6 +130,9 @@ class ThirdBodies:
     between its points, and their differential attraction on positions r (O1)."""
 
     def __init__(self, central: str, epoch, duration_s: float):
+        # DW-5 (F3, user 16 December 2026): duration_s math.inf (a play without an end date): the grid covers
+        # sim.record_chunk_s at first and doubles its points each time a read goes past them (cover); each point is
+        # computed on its own, so a grown grid holds the same bits as one sized for the whole run
         # every body but the central one (user, 30 October 2026: any body can be the central one): the Earth, the
         # Moon, the Sun, then the planets (sim.planets_gravity) and the major moons (sim.moons_gravity)
         b = scn.bodies()
@@ -139,10 +142,21 @@ class ThirdBodies:
         self.names = tuple(names)
         self.mu = np.array([SUN_MU if x == "sun" else float(b[x]["mu_km3_s2"]) for x in names])
         self.t0 = -THIRD_BODY_STEP_S
-        n = int(math.ceil(duration_s / THIRD_BODY_STEP_S)) + 4
-        ts = self.t0 + THIRD_BODY_STEP_S * np.arange(n)
+        self.central, self.epoch = central, epoch
+        span = float(duration_s) if math.isfinite(duration_s) else RECORD_CHUNK_S
+        n = int(math.ceil(span / THIRD_BODY_STEP_S)) + 4
+        self.pos = np.empty((0, len(names), 3))
+        self._grow(n)
+        self.span_s = float(duration_s)
+        self._cache: Dict[float, np.ndarray] = {}          # the few instants of the current step (RK4 stages)
+
+    def _grow(self, n: int) -> None:
+        """The grid's points up to n (those already there kept as they are)."""
+        n0, names, central, epoch = len(self.pos), self.names, self.central, self.epoch
+        ts = self.t0 + THIRD_BODY_STEP_S * np.arange(n0, n)
         pos = np.empty((n, len(names), 3))
-        for k, t in enumerate(ts):
+        pos[:n0] = self.pos
+        for k, t in enumerate(ts, n0):
             T = eph.centuries_tt(epoch, float(t))
             at = {"earth": np.zeros(3), "sun": eph.sun_icrf_km(T)}           # geocentric, then from the central body
             for x in list(names) + [central]:
@@ -154,8 +168,16 @@ class ThirdBodies:
             centre = at[central]
             pos[k] = np.array([at[x] for x in names]) - centre
         self.pos = pos
-        self.span_s = float(duration_s)
-        self._cache: Dict[float, np.ndarray] = {}          # the few instants of the current step (RK4 stages)
+        self.t_cover = THIRD_BODY_STEP_S * (n - 3)       # (a read at t < t_cover finds its four points)
+
+    def cover(self, t: float) -> None:
+        """DW-5 (F3): the grid grown, its points doubled as often as needed, until a read at t finds its points."""
+        if t < self.t_cover:
+            return
+        n = len(self.pos)
+        while THIRD_BODY_STEP_S * (n - 3) <= t:
+            n *= 2
+        self._grow(n)
 
     def positions(self, t: float) -> np.ndarray:
         """(2, 3) positions (km) of the other bodies at t, from the central body (computed once per instant: the
@@ -163,6 +185,8 @@ class ThirdBodies:
         got = self._cache.get(t)
         if got is not None:
             return got
+        if t >= self.t_cover:
+            self.cover(t)
         if len(self._cache) > 8:
             self._cache.clear()
         x = (t - self.t0) / THIRD_BODY_STEP_S
@@ -177,6 +201,8 @@ class ThirdBodies:
     def positions3(self, t0: float, h: float) -> np.ndarray:
         """(3, n, 3): positions(t0), positions(t0 + h / 2), positions(t0 + h); compiled in one call when numba runs
         (P1, user 8 November 2026: the same bits, 1.1 s of the 4.4 s of the Jupiter scenario went through here)."""
+        if t0 + h >= self.t_cover:
+            self.cover(t0 + h)
         if not fast.USE_NUMBA:
             return np.stack([self.positions(t0), self.positions(t0 + 0.5 * h), self.positions(t0 + h)])
         out = np.empty((3,) + self.pos.shape[1:])
@@ -638,7 +664,9 @@ class LiveSim:
         self._glue: Optional[tuple] = None               # (P3: the rows' arguments of the compiled step, _rk4_compiled)
         body = self.body = Body.of(sc["central_body"])
         self.third = (third if third is not None else self._third_bodies(body.name, sc)) if THIRD_BODY else None
-        self.duration, self.dt = float(sc["meta"]["duration_s"]), float(sc["meta"]["step_s"])
+        # DW-5 (F1, F4): duration math.inf for a play without an end date: the run ends at the ship's loss only
+        self.duration, self.dt = scn.duration(sc), float(sc["meta"]["step_s"])
+        self.endless = not math.isfinite(self.duration)
         seed = self.seed = int(sc["meta"]["seed"])
         self.n_log_every = max(1, int(round(LOG_STEP_S / self.dt)))
         self.groups = sc.get("groups", [])
@@ -725,8 +753,11 @@ class LiveSim:
         self.imp_t = np.array([e[0] for e in self.imp])
 
         self.events = _event_times(rows, self.groups, self.duration, seed)
-        self.n_steps = int(math.ceil(self.duration / self.dt - 1e-9))
-        n_log = self.n_steps // self.n_log_every + 1 + (1 if self.n_steps % self.n_log_every else 0)
+        if self.endless:                                  # (DW-5: steps and records without a bound)
+            self.n_steps = n_log = math.inf
+        else:
+            self.n_steps = int(math.ceil(self.duration / self.dt - 1e-9))
+            n_log = self.n_steps // self.n_log_every + 1 + (1 if self.n_steps % self.n_log_every else 0)
         self.n_log_full = n_log                           # (the records of the whole run)
         # DW-1 (G3, user 15 December 2026): the record allocated for RECORD_CHUNK_S at first, its capacity doubled
         # each time it is full (_ensure_log), never sized in advance for the whole run
@@ -767,7 +798,7 @@ class LiveSim:
     @staticmethod
     def _third_bodies(central: str, sc: dict) -> ThirdBodies:
         """The other bodies' grid over the run (the scenario editor's preview keeps it from one run to the next)."""
-        return ThirdBodies(central, scn.epoch(sc), float(sc["meta"]["duration_s"]))
+        return ThirdBodies(central, scn.epoch(sc), scn.duration(sc))
 
     @staticmethod
     def row_specs(sc: dict) -> List[_Row]:
@@ -1572,6 +1603,8 @@ class LiveSim:
 
     def run(self, progress_cb=None) -> "LiveSim":
         """To the end date (or the ship's impact)."""
+        if self.endless:
+            raise ValueError("the scenario has no end date (meta.duration_s): a run to its end is not possible")
         self.advance_to(self.duration, progress_cb)
         return self
 

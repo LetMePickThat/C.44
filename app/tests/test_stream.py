@@ -106,6 +106,55 @@ def test_dynamic_world_bodies_added_equal_the_scenario_holding_them():
     assert le.check(st.sc, dup)                               # (an id already in the run)
 
 
+def test_endless_play_equals_a_bounded_run_cut_at_the_same_instant():
+    """DW-5a (dynamic world, user 16 December 2026, F1 F3 F4 F5): a scenario without an end date (meta.duration_s
+    null) is valid; its stream advances with no bound (records, steps, the other bodies' grid grown by doubling) and
+    gives, to the bit, the truth of the same scenario bounded at the instant reached, a live launch included and a
+    seek back then on; the grid grown holds the bits of a grid sized for the span; a run to the end and an
+    instant's upper bound are refused or lifted accordingly."""
+    import copy
+    import math
+    from truth import live_events as le, scenario as scn
+    sc = copy.deepcopy(_scenario())
+    sc["meta"]["duration_s"] = None
+    assert scn.validate(sc) == [] and scn.endless(sc) and scn.duration(sc) == math.inf
+    t_cut = 400.0
+    ev = le.event(1, "launch", 120.0, 120.0, {"n": 2, "target": "OBJ-1"})
+    assert le.check(sc, ev) == []
+    late = le.event(2, "launch", 1.0e7, 1.0e7, {"n": 1, "target": "OBJ-1"})
+    assert not any("instant" in x for x in le.check(sc, late))          # (F5: no upper bound)
+    st = TruthStream(sc)
+    assert st.duration == math.inf and st.sim.n_log_full == math.inf
+    st.advance_to(100.0)
+    st.inject(ev)
+    st.advance_to(t_cut)
+    st.seek(200.0)                                                   # (back to a checkpoint, then on again)
+    st.advance_to(t_cut)
+    assert not st.done
+    got = st.truth()
+    bounded = copy.deepcopy(sc)                       # (bounded at the states' instant reached: miss_km is a running
+    bounded["meta"]["duration_s"] = st.t_sim          #  minimum, the record lags the states by up to one log step)
+    ref = prop.propagate(le.apply(bounded, ev))
+    n = min(len(got.t_s), len(ref.t_s))
+    assert n >= len(ref.t_s) - 1 and ref.t_s[n - 1] >= t_cut
+    for f in ("t_s", "r_km", "v_kms", "att_q"):
+        assert np.array_equal(getattr(got, f)[:n], getattr(ref, f)[:n], equal_nan=True), f
+    for f in ("t_appear_s", "t_impact_s", "t_pn_start_s", "miss_km"):
+        assert np.array_equal(getattr(got, f), getattr(ref, f), equal_nan=True), f
+    assert got.ids == ref.ids and got.att_ids == ref.att_ids
+    try:
+        prop.LiveSim(sc).run()
+        assert False, "a run to the end of an endless scenario must be refused"
+    except ValueError:
+        pass
+    tb = st.sim.third
+    if tb is not None and len(tb.mu):
+        assert tb.t_cover > t_cut                                    # (grown past its first chunk)
+        sized = prop.ThirdBodies(tb.central, tb.epoch, tb.t_cover)
+        k = min(len(tb.pos), len(sized.pos))
+        assert np.array_equal(tb.pos[:k], sized.pos[:k])
+
+
 def test_dynamic_world_in_shared_generations():
     """DW-2 (dynamic world, G4): a shared record with its geometry, whose time axis grows and which takes rows added
     during the play: each change a new generation; a reader in another process follows it (the new ids, the whole

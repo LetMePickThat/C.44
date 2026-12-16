@@ -149,7 +149,7 @@ def mission_for_calc(doc: Document) -> tuple:
         return {k: v for k, v in doc.mission.items() if k != "t_nav_s"}, []
     from truth import engine, propagate                       # late: the propagation only when a scenario is there
     t = t_nav(doc)
-    dur = float(doc.scenario["meta"]["duration_s"])
+    dur = propagate.scn.duration(doc.scenario)     # (DW-5: math.inf without an end date)
     if not 0.0 <= t <= dur:
         raise DocumentError(f"t_nav_s = {t:g} s outside the scenario (0 to {dur:g} s)")
     short = copy.deepcopy(doc.scenario)

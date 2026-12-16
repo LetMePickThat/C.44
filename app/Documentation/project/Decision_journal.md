@@ -4595,8 +4595,24 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   (the 3D manoeuvre node in the Player, U1-U9 included) and RTT-5a3 (the scenario's manoeuvres edited or taken away
   live) checked on screen by the user: done. RTT-4 still waits for its on-screen check.
 - User, 16 December 2026: "Les RV doivent pouvoir être lancés sur des objets issus de toutes les sources
-  d'information: truth, radar, voire même piste manuelle quand ça sera implémenté." Steps listed (TGT-0 framing,
-  TGT-1 target reference with its source, TGT-2 guidance on a supplied state, TGT-3 radar -> RV link, TGT-4 the
-  target track's life, TGT-5 launch UI, TGT-6 lines / journals / replay, TGT-7 display, TGT-8 manual tracks,
-  TGT-9 docs and tests; Realtime_truth_specification.md 6.1); KVL-1..4 folded into them (dropped). To recall at
+  d'information: truth, radar, voire même piste manuelle quand ça sera implémenté." Steps listed (RV-0 framing,
+  RV-1 target reference with its source, RV-2 guidance on a supplied state, RV-3 radar -> RV link, RV-4 the
+  target track's life, RV-5 launch UI, RV-6 lines / journals / replay, RV-7 display, RV-8 manual tracks,
+  RV-9 docs and tests; Realtime_truth_specification.md 6.1); KVL-1..4 folded into them (dropped). To recall at
   the resumption of work; nothing coded.
+- DW-5 (user, 16 December 2026, "OK pour F1-F8 en bloc"): the play without an end date (G3, second half). F1
+  meta.duration_s absent or null: no end date (a value keeps today's behaviour; the TEST_MOON scenarios keep
+  theirs); F2 no new global parameter; F3 the other bodies' grid covers sim.record_chunk_s at first and doubles its
+  points when a read goes past them (each point computed on its own: the bits of a grid sized for the span); F4 the
+  run ends at the ship's loss only, the worker lead_s ahead with no cap (about 170 MB per hour for 1000 objects at
+  log_step_s 1 s, per stream, an order of magnitude); F5 a live event at any instant past the judged horizon; F6
+  the Player's slider over [0, t_known], growing; F7 the run-wide sizes refreshed on t_known; F8 the headless replay
+  to the last instant played (operator file v6, radar journal v11). Lots DW-5a..d. (The F1-F8 text of the session
+  before was not kept in a file: proposed again and accepted.)
+  DW-5a done: truth/scenario.py duration(sc) (math.inf without an end date) and endless(sc); propagate.ThirdBodies
+  grown by cover(t) (t_cover); LiveSim.endless, n_steps and n_log_full math.inf, run() refused on an endless
+  scenario; live_events without an upper instant; truth/engine.py and sim/document.py read scn.duration. Check:
+  tests/test_stream.py::test_endless_play_equals_a_bounded_run_cut_at_the_same_instant (a live launch, a seek back,
+  bit-equal to the same scenario bounded at the instant reached; miss_km is a running minimum, so the reference is
+  bounded at the states' instant). Open for DW-5c: the Scenario Editor's preview (sim/preview.py) would run without
+  end on an endless scenario.

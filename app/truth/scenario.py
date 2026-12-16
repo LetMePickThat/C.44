@@ -5,7 +5,9 @@ SCENARIO -- the format of a global scenario (roadmap step 6.1, pass S1; framing 
 28 October 2026). A scenario is a JSON file, validated on load with clear messages, then normalised (defaults filled).
 It describes the WORLD only (the radar is the mission file it cites); values of the model live in [sim].
 
-  {"meta": {"name": str, "epoch_utc": ISO 8601, "duration_s": > 0, "step_s": > 0 (default sim.step_s),
+  {"meta": {"name": str, "epoch_utc": ISO 8601, "duration_s": > 0, or absent / null: a play without an end date
+            (DW-5, user 16 December 2026, F1: it ends at the ship's loss or when the player stops; the test
+            scenarios keep theirs), "step_s": > 0 (default sim.step_s),
             "seed": int (default 1), "nav_errors": bool (default false: the navigation is the truth),
             "log_nav": bool (default false: the 100 Hz navigation is not stored in the journal),
             "sun_type": a sun type of [sky.tb_k] (default "sun"), "earth_type": an earth type (default "earth")},
@@ -317,8 +319,10 @@ def validate(sc: dict) -> List[str]:
             datetime.fromisoformat(str(meta.get("epoch_utc", "")).replace("Z", "+00:00"))
         except ValueError:
             err.append("meta.epoch_utc: an ISO 8601 date is needed, e.g. 2050-01-01T00:00:00Z")
-        if not _num(meta.get("duration_s")) or float(meta["duration_s"]) <= 0.0:
-            err.append("meta.duration_s must be > 0")
+        if meta.get("duration_s") is None:            # DW-5 (F1): no end date
+            duration = math.inf
+        elif not _num(meta.get("duration_s")) or float(meta["duration_s"]) <= 0.0:
+            err.append("meta.duration_s must be > 0 (or absent / null: no end date)")
         else:
             duration = float(meta["duration_s"])
         if "step_s" in meta and (not _num(meta["step_s"]) or float(meta["step_s"]) <= 0.0):
@@ -580,6 +584,17 @@ def save(sc: dict, path: str) -> None:
         raise ScenarioError("\n  ".join(err))
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(sc, fh, indent=1, ensure_ascii=False)
+
+
+def duration(sc: dict) -> float:
+    """The scenario's end date (s); math.inf when it has none (DW-5, F1: meta.duration_s absent or null)."""
+    d = sc["meta"].get("duration_s")
+    return math.inf if d is None else float(d)
+
+
+def endless(sc: dict) -> bool:
+    """The scenario has no end date (DW-5, F1)."""
+    return sc["meta"].get("duration_s") is None
 
 
 def epoch(sc: dict) -> datetime:
