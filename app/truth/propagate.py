@@ -471,7 +471,7 @@ class Truth:
     point C7 of Documentation/truth/RV_flight_specification.md), by its id, as known at the time of the record: launcher,
     target, block and cell (NISO), launch_time_s, ignition_time_s, pitchover_end_time_s, motor_end_time_s (None until
     reached), motor_dv_used_mps, dacs_dv_used_mps, dacs_budget_empty, miss_distance_m (= miss_km x 1000, None before
-    the guidance). att_jit (n_att, 3, m, 3): the pointing jitter terms of each attitude column (section 9 of
+    the guidance), pn_done (the guidance ended: the range opens), self_destruct_time_s. att_jit (n_att, 3, m, 3): the pointing jitter terms of each attitude column (section 9 of
     Documentation/truth/RV_flight_specification.md: an RV's, zero amplitudes otherwise; empty: none), applied where the
     attitude is read (attitude(), geometry), not to the flight."""
     body: Body
@@ -1739,7 +1739,8 @@ class LiveSim:
     def rv_record(self) -> Dict[str, dict]:
         """The record of each launched RV at the current time (step C5, point C7): times reached so far (None
         before), delta-v spent by the motor (25 g over the burn run so far, up to an impact) and the DACS, budget
-        empty, miss distance in m (the guided rows' miss_km x 1000)."""
+        empty, miss distance in m (the guided rows' miss_km x 1000), pn_done (guidance ended, range opening),
+        self_destruct_time_s."""
         k = kl.RV
         out: Dict[str, dict] = {}
 
@@ -1769,6 +1770,7 @@ class LiveSim:
                 "dacs_dv_used_mps": dacs,
                 "dacs_budget_empty": dacs >= k.dacs_dv_mps - 1e-6,
                 "miss_distance_m": 1e3 * float(self.miss[i]) if math.isfinite(self.miss[i]) else None,
+                "pn_done": bool(self.pn_done[i]),
                 "self_destruct_time_s": when(self.rv_t_sd[i], now)}
         return out
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.68.0
+# Radar Performance Model - V6.68.1
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -1047,7 +1047,31 @@ from radar.rf import antenna
 from radar.rf import detection
 from infra.params import P
 
-MODEL_VERSION = "6.68.0"
+MODEL_VERSION = "6.68.2"
+
+# Changes V6.68.1 -> V6.68.2 (RV-3 residual defect, user 17 December 2026: the track-guided RVs still did not guide):
+#   (1) RvPicture kept only the latest message of each track and returned None whenever that message was newer than
+#   t - sim.stream.lead_s, leaving the RV without a target between messages. It now keeps the dated history and uses
+#   the latest message at or before that instant, extrapolated to the consumption instant t (RV-0.2).
+#   (2) RvSource.engaged and the RV target resolution read only the ownship's launch log (the live scenario), never
+#   the truth record: no truth state of the target is used in guidance, nor any truth-based feed cut-off.
+#   (3) the headless replay injects a live event when the radar reaches its instant (after priming the track's
+#   buffer), instead of injecting all live events before any track exists.
+#   Reproduced on TEST_MOON_MASS_RAID (RadarPlayer and headless): 4 RVs launched on a radar track at 30 s and 75 s
+#   end their pitch-over right after departure and close on the track (+5.33 km/s at 90 s, +5.36 km/s at 135 s);
+#   7 targeted tests passed.
+
+# Changes V6.68.0 -> V6.68.1 (RV-3 fix, user 17 December 2026: RVs launched on a radar track were not guided):
+#   (1) RvSource.engaged stopped feeding a track as soon as rv_record's miss_distance_m was set, whereas miss_km
+#   is the running closest approach from the first guided step (end of pitch-over): the feed now ends on pn_done
+#   (exposed in the truth's rv record), so the RV keeps receiving track updates throughout its guided flight;
+#   (2) RvPicture.state extrapolates the latest message to the consumption instant t (RV-0.2) instead of t - lead_s;
+#   (3) the Player's display look-ahead stream (ui/common/radar_process.py) is given the same target-state supplier;
+#   (4) the radar -> RV feed only started when an RV was already in flight, leaving the truth's 10 s look-ahead
+#   rebuild without any state of the target track (the RV burned its whole 12.2 s motor blind along its ejection
+#   axis): TrackManager keeps a 12 s ring buffer of every non-ORT track's 1 s states, flushed on engagement, and
+#   RadarPlayer.prime_rv_feed pushes it before a live launch is injected; RvSource reads the target from the live
+#   scenario (not the stale truth view) during the rebuild.
 
 # Changes V6.67.0 -> V6.68.0 (RV-4, user 17 December 2026, the target track's life): the radar -> RV guidance feed
 #   sends a "drop" when an engaged track ends: merged_into the kept track (a merge, M4: the RV's target follows the

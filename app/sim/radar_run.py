@@ -493,15 +493,11 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
             stage_cb(f"no end date: run to the last instant played, {t_end_s:g} s (operator file)")
     world = setup.world
     op_done: list = []
-    if live:                                         # (RTT-5a: in the truth from the start, the same truth as played:
-        for ev in live:                              # the record before each event is the same, tests/test_stream.py)
-            world.stream.inject(ev)
-            op_done.append(lop.event_entry(ev))
-        world._view()
     from sim.rv_link import RvSource                 # (RV-3: the radar -> RV feed; the truth consumes it ahead)
-    rv_src = RvSource(lambda: world.truth) if world is not None else None
+    rv_src = RvSource(lambda: world.stream.sc) if world is not None else None
     if rv_src is not None:
         world.stream.set_target_supply(rv_src.supply, rv_src.lost)   # (RV-4: the lost tracks' self-destructions)
+    pending_live = sorted(live, key=lambda ev: float(ev["t_s"])) if world is not None else []
     if stage_cb:
         stage_cb("look tables and online scheduler")
     eng = (Engine if python else FastEngine)(setup.inputs, setup.mission or {"global": {}, "sectors": []}, seed=setup.seed,
@@ -509,14 +505,30 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
     t_end = setup.duration_s if t_end_s is None else min(float(t_end_s), setup.duration_s)
     end = [t_end]                                    # (RTT-3: brought in when the stream ends early, ship lost)
 
-    def go(t_stop: float, cb):
-        """The engine run to t_stop (the stream advanced first, RTT-3)."""
+    def go(t_stop: float, cb, inject: bool = True):
+        """The engine run to t_stop (the stream advanced first, RTT-3; a live event injected when reached)."""
+        if inject and pending_live and float(pending_live[0]["t_s"]) <= float(t_stop) + 1e-9:
+            ev = pending_live[0]
+            if float(eng.t) < float(ev["t_s"]) - 1e-9:
+                go(float(ev["t_s"]), cb, inject=False)
+            if rv_src is not None and ev.get("kind") == "launch":
+                tgt = (ev.get("item") or {}).get("target")
+                if isinstance(tgt, dict) and tgt.get("source") == "track":
+                    rv_src.push(eng.cm.tm.rv_history(int(tgt["id"])))
+            world.stream.inject(ev)
+            world._view()
+            op_done.append(lop.event_entry(ev))
+            pending_live.pop(0)
+            return go(t_stop, cb)
+        if rv_src is not None:                       # (RV-3: the engaged tracks pushed, their history primed)
+            newly = rv_src.engaged(float(eng.t)) - eng.cm.tm.rv_engaged
+            for tid in newly:
+                rv_src.push(eng.cm.tm.rv_history(tid))
+            eng.cm.tm.set_rv_engaged(rv_src.engaged(float(eng.t)))
         if world is not None:
             world.ensure(t_stop)
             if world.done and world.duration < end[0]:
                 end[0] = world.duration
-        if rv_src is not None:                       # (RV-3: the engaged tracks pushed, the feed drained and held)
-            eng.cm.tm.set_rv_engaged(rv_src.engaged(float(eng.t)))
         seg = eng.run_to(min(t_stop, end[0]), 1.0, cb)
         if rv_src is not None:
             rv_src.push(getattr(seg, "rv_link", ()))

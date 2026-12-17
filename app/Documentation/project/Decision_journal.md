@@ -4940,3 +4940,36 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   ui/common/sim_view.py, ui/gui/player_window.py. Tests (fast, named):
   test_launch_dialog_track_targets_grouped, test_launch_track_entry_in_tracks_right_click,
   test_open_launch_tracks_functional.
+- RV-3 fix, 17 December 2026 (user's on-screen check: RVs launched on a radar track were not guided toward the
+  target, while a truth target worked): three defects fixed. (1) `sim/rv_link.py RvSource.engaged` stopped feeding
+  a track as soon as `rv_record()["miss_distance_m"]` was not None, taking it for the end of the PN run; in
+  `truth/propagate.py`, `miss_km` is the running closest approach updated from the first step `pn_on` is True (at
+  the end of the pitch-over, still hundreds of km out), so the feed stopped seconds after launch and the RV went on
+  extrapolating the last state at constant velocity. `LiveSim.rv_record` now exposes `pn_done` and `engaged` tests
+  it. (2) `RvPicture.state` extrapolated the message only to `t - sim.stream.lead_s` (the radar's instant), leaving
+  a 10 s lag on the truth's clock; per RV-0.2 it now extrapolates to the consumption instant `t`. (3) In
+  `ui/common/radar_process.py`, the display's look-ahead stream `look` (whose shared record the Player shows) was
+  never given `set_target_supply`, so its track-guided RVs stayed held; it now shares `rv_src.supply` / `rv_src.lost`.
+  (4) On the user's re-check (NE0007 launched on NE0006 in TEST_MOON_MASS_RAID, never converging), reproduced headless:
+  the feed only published engaged tracks, so at a live launch the truth's 10 s look-ahead rebuild had no state of the
+  target track (`t_s <= t - 10 s` did not exist yet) and the RV burned its whole 12.2 s motor blind along its ejection
+  axis. `TrackManager` now keeps a 12 s ring buffer (`RV_HIST_LEN`) of every non-ORT track's 1 s states, flushed on
+  engagement, and `RadarPlayer.prime_rv_feed` pushes it before `world.stream.inject`; `RvSource` resolves the target
+  track from the live scenario (`scenario_getter`), not the stale truth view. On TEST_MOON_MASS_RAID the RV now
+  pitches over right after launch and closes on its target (~1.4 km/s).
+  Truth targets are unchanged. MODEL_VERSION 6.68.1. Tests (fast, named): test_rv_engaged_own_rvs_in_flight (running
+  miss distance vs pn_done), test_rv_picture_freshness_and_extrapolation, test_rv_picture_merge_alias_lost_and_reacquisition,
+  test_rv_source_merge_selfdestruct_and_engaged, test_rv_feed_history_covers_the_truth_lead, and the new end-to-end
+  test_rv_guided_on_a_manoeuvring_track_feed (LiveSim + RvSource, radar 10 s behind the truth, target manoeuvring at
+  t = 25 s: fed past pitch-over, miss < 10 m); RV-1..RV-5 fast tests passed.
+- RV-3 residual defect, 17 December 2026 (user's second on-screen check: the KVs still did not guide): the root
+  cause was `RvPicture` keeping only the latest message of each track. Whenever that message was newer than
+  `t - sim.stream.lead_s`, `state()` returned `None` instead of using the previous message, so the RV alternated
+  between a known target and a held target. `RvPicture` now stores the dated messages and selects the latest one at
+  or before the cutoff. `RvSource` resolves engaged tracks and RV targets only from the ownship's launch log (no
+  `Truth.rv` read, no truth-based cut-off), and the headless replay injects live events when the radar reaches
+  them, after priming the track's history. Verified on TEST_MOON_MASS_RAID with the real `RadarPlayer` and with
+  `sim/radar_run`: 4 RVs on a track at 30 s (pitch-over 32.08 s, +5.33 km/s closing at 90 s) and at 75 s (77.08 s,
+  +5.36 km/s at 135 s); the headless run gives the same pitch-over at 32.08 s. MODEL_VERSION 6.68.2. Seven targeted
+  tests passed (feed freshness, launch-log engagement, merge/loss, lead history, played=headless feed, manoeuvring
+  supplied target, lost-track self-destruction). The on-screen check remains for the user.

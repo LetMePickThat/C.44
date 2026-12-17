@@ -180,7 +180,7 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
         from sim.datalink import UplinkSource        # (uplink: the friendly objects' own positions, truth read at each call)
         player.set_uplink(UplinkSource(lambda: (setup.oracle.sc, setup.oracle.truth)))
         from sim.rv_link import RvSource             # (RV-3: the radar -> RV guidance feed, the truth consuming it)
-        rv_src = RvSource(lambda: setup.oracle.truth)                  #   ahead, through the target-state supplier)
+        rv_src = RvSource(lambda: setup.world.stream.sc if setup.world is not None else None)   # own launch log only
         player.set_rv_source(rv_src)
         # (the mission plans at their instants; without them RULES LIGHT online: Mission_plans_specification.md)
         replanner = setup.replanner(background=True)
@@ -204,6 +204,7 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
             from truth.stream import StreamWorker, TruthStream
             send("progress", "real-time truth: the display's look-ahead record", -1.0)
             look = TruthStream(world.sc, with_geometry=True)
+            look.set_target_supply(rv_src.supply, rv_src.lost)   # (RV-3: the display's look-ahead guides on the same feed)
             look_rec = tsh.SharedRecord(look)
             look_w = StreamWorker(look, lead_s=settings["lookahead_s"]).start()
     except Exception as exc:                        # (RadarRunError, PlanError and any other: shown, never raised)
@@ -249,6 +250,9 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                 item["t_auth_s"], t_eff = le.launch_times(t_eff, float(world.sc["meta"]["step_s"]))
             ev = le.event(nxt[0] + 1, str(kind), float(t_req), t_eff, item)
             try:
+                tgt = item.get("target")
+                if kind == "launch" and isinstance(tgt, dict) and tgt.get("source") == "track":
+                    player.prime_rv_feed([int(tgt["id"])])   # (RV-3: the feed covers the truth's 10 s rebuild)
                 with world.worker.lock:
                     world.stream.inject(ev)
             except ValueError as exc:

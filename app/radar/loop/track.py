@@ -76,6 +76,7 @@ from .interface import Look
 C_KMPS = 299792.458
 TWS_MAX_LEVEL = int(P.get("tool.loop.track_tws_max_level"))
 MISSES_LOST = int(P.get("tool.loop.track_misses_lost"))
+RV_HIST_LEN = int(math.ceil(float(P.get("sim.stream.lead_s")) / RV_PERIOD_S)) + 2   # (RV-3: covers the truth's lead)
 LOST_HPBW = float(P.get("tool.loop.track_lost_hpbw"))
 GATE_SIGMA = float(P.get("tool.loop.track_gate_sigma"))
 GATE_RANGE_CELLS = float(P.get("tool.loop.confirmed_gate_range_cells"))
@@ -213,6 +214,7 @@ class TrackManager:
         self.rv_link: List[dict] = []                        # (RV-0.1/RV-3) the radar -> RV guidance feed, drained
         self.rv_engaged: set = set()                         # the track numbers engaged: targets of the ownship's
         self._rv_next = RV_PERIOD_S                          # RVs in flight (pushed by the sim); next emission multiple
+        self._rv_hist: Dict[int, deque] = {}                 # (RV-3) tid -> recent states, flushed when engaged
         # (RT-PERF V3) tid -> (the measures' windows, characterisation()'s window statistics computed from them);
         # kept here, not on the Track (the snapshots carry the tracks), forgotten with the track (_end)
         self._char_memo: Dict[int, tuple] = {}
@@ -523,25 +525,43 @@ class TrackManager:
 
     def set_rv_engaged(self, tids) -> None:
         """(RV-3) The engaged track numbers, replaced: the targets of the ownship's RVs in flight (the world's
-        computation, pushed by the sim before each engine stretch, as the uplink's messages)."""
-        self.rv_engaged = {int(t) for t in tids}
+        computation, pushed by the sim before each engine stretch, as the uplink's messages). A newly engaged
+        track first sends its recent buffer: the truth runs sim.stream.lead_s ahead of the radar and recomputes
+        the launch from before it, so it needs the track's states from before the RV left the cell."""
+        new = {int(t) for t in tids}
+        for tid in sorted(new - self.rv_engaged):
+            hist = self._rv_hist.pop(tid, None)
+            if hist:
+                self.rv_link.extend(hist)
+        self.rv_engaged = new
+
+    def rv_history(self, tid: int) -> List[dict]:
+        """(RV-3) The buffered recent states of a track, oldest first (to prime the feed before a truth rebuild)."""
+        return list(self._rv_hist.get(int(tid), ()))
 
     def _publish_rv_due(self, t0: float) -> None:
         """(RV-0.1/RV-3) The radar -> RV guidance feed, emitted from the CMS cycle at t0 (an absolute multiple of
         the 1 s period, the same instant in both engines): a "state" message (_state_msg, the D4 extrapolation) per
         engaged track, for each multiple of datalink.rv_period_s since the last emission (with the 1 s periods: t0
-        itself, the tracker predicted to it). Independent of DATALINK UP (the ship's own RVs are fed). A track's
+        itself, the tracker predicted to it). Unengaged non-ORT tracks keep the last RV_HIST_LEN states in a ring
+        buffer (set_rv_engaged flushes it). Independent of DATALINK UP (the ship's own RVs are fed). A track's
         end is sent once as a "drop" (_rv_drop, RV-4): a merge redirects the RV to the kept number, a loss starts
         the self-destruction clock (RV-0.3); an ORT is never published (an ORT is never a target)."""
-        if not self.rv_engaged:
-            self._rv_next = max(self._rv_next, math.floor(t0 / RV_PERIOD_S) * RV_PERIOD_S + RV_PERIOD_S)
-            return
         m = self._rv_next
+        if not self.rv_engaged:
+            m = max(m, math.floor(t0 / RV_PERIOD_S) * RV_PERIOD_S - (RV_HIST_LEN - 2) * RV_PERIOD_S)
         while m <= t0 + 1e-9:
-            for tid in sorted(self.rv_engaged):
-                tr = self.tracks.get(tid)
-                if tr is not None and not tr.ort:
+            for tid in sorted(self.tracks):
+                tr = self.tracks[tid]
+                if tr.ort:
+                    continue
+                if tid in self.rv_engaged:
                     self.rv_link.append(self._state_msg(tr, m))
+                else:
+                    hist = self._rv_hist.get(tid)
+                    if hist is None:
+                        hist = self._rv_hist[tid] = deque(maxlen=RV_HIST_LEN)
+                    hist.append(self._state_msg(tr, m))
             m += RV_PERIOD_S
         self._rv_next = m
 
@@ -726,6 +746,7 @@ class TrackManager:
                         if ort:
                             self._drop(tr.tid, t0)             # (data link D5: an ORT is never sent)
                             self._rv_drop(tr.tid, t0)          # (RV-4: an ORT is never a target)
+                            self._rv_hist.pop(tr.tid, None)    # (RV-3)
                     elif ort and info.split(" ")[0] != tr.ort_info.split(" ")[0]:    # (ORT-H D2: confirmed / provisional)
                         self._event(tr, t0, "ORT " + info.split(" ")[0], why=info)
                     tr.ort_info = info
@@ -1159,6 +1180,7 @@ class TrackManager:
             self._drop(tr.tid, t, kw.get("merged_into"))   # (data link: the receivers drop it)
             self._rv_drop(tr.tid, t, kw.get("merged_into"))   # (RV-4: the RV feed, a merge redirects)
         del self.tracks[tr.tid]
+        self._rv_hist.pop(tr.tid, None)                # (RV-3)
         self.corr.pop(tr.tid, None)                    # (UL-CORR: its association gone with it)
         self.link_state.pop(tr.tid, None)
         self.link_ident.pop(tr.tid, None)

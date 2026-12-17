@@ -47,3 +47,8 @@ RV launches (6 Dec 2026, step C6): a 128-RV salvo costs 7.9 s for 90 s simulated
 x2.2 -> x3.7 (x5.8 after the start). x1: x0.54, the load / sky triggers ask an update at each adoption (every 3 s),
 each 6 s of compute for 3 s of lag (update_lag_wall_s): the play holds. Target 3 s per update not reached; lag
 values (update_lag_wall_s, lag_max_s) are the user's call.
+
+**RT-PERF continued (16-17 Dec 2026, TEST_MOON_MASS_RAID at x10, engine-bound):** oracle per-instant values computed
+once per instant (2d5b6c8, look 0.23 -> 0.07 ms, x2.9 -> x3.7), beam losses built once per beam (42ac4f3, x3.9),
+per-instant values batched for a fast-engine round + characterisation memo (5a35234, x4.12); results equal to the bit
+or to rounding. TEST_MOON_BASIC updates 3.9-5.3 s, x8.2. Open: the start (22-28 s); target x10 held not reached on MASS_RAID.

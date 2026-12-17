@@ -2771,6 +2771,43 @@ def test_rv_guidance_on_a_supplied_target_state():
     assert closest_k1 > 2000.0                                   # intercepted the supplied point, not the truth K1
 
 
+def test_rv_guided_on_a_manoeuvring_track_feed():
+    """RV-3 end-to-end (LiveSim + RvSource): an ownship RV launched on a track keeps receiving updates after its
+    pitch-over ends (miss_distance_m is then a float, not the end of the run) and intercepts a target manoeuvring
+    mid-flight, while the radar lags the truth by sim.stream.lead_s."""
+    from sim import rv_link as rvl
+    from truth import geometry as geo
+    sc = _base()
+    sc["central_body"] = "sun"                                 # negligible gravity: no orbital-curvature extrapolation error
+    sc["meta"]["duration_s"] = 120.0
+    sc["ship"]["orbit"] = {"type": "elements", "a_km": 1.496e8, "e": 0.0, "i_deg": 0.0, "raan_deg": 0.0,
+                           "argp_deg": 0.0, "nu_deg": 0.0}
+    sc["groups"] = []
+    sc["objects"][0]["manoeuvres"] = [{"type": "burn", "t_s": 25.0, "duration_s": 5.0,
+                                       "accel_mps2": [5.0, 0.0, 0.0], "frame": "inertial"}]
+    sc["objects"][0]["state"] = {"type": "relative", "range_km": 300.0, "phi_deg": 0.0, "eps_deg": 90.0,
+                                 "v_close_mps": 2000.0}
+    sc["ship"]["launches"] = [{"t_s": 7.0, "n": 1, "target": {"source": "track", "id": 7}, "block": "-Y"}]
+    sim = prop.LiveSim(scn.normalise(sc))
+    k0, k1 = int(sim.rv_rows[0]), sim.idx["K1"]
+    rv_src = rvl.RvSource(lambda: sim.sc)
+    sim.set_target_supply(rv_src.supply, rv_src.lost)
+    t_radar, fed = 0.0, []
+    while sim.t < 120.0 - 1e-9:
+        while t_radar <= sim.t - rvl.LEAD_S + 1e-9:
+            r, v = geo.states_at(sim.truth(), t_radar)
+            rv_src.push([{"t_s": float(t_radar), "track": 7, "kind": "state", "t_est_s": float(t_radar),
+                          "r_km": list(r[k1]), "v_kms": list(v[k1])}])   # the track's buffer predates the launch
+            if rv_src.engaged(t_radar):
+                fed.append(t_radar)
+            t_radar += 1.0
+        sim.advance_to(sim.t + 0.25)
+    r = sim.truth().rv["ship/RV#0"]
+    assert r["pitchover_end_time_s"] is not None and r["pn_done"], f"rec={r}"
+    assert fed and fed[-1] > 30.0                                # fed past the pitch-over and the manoeuvre
+    assert r["miss_distance_m"] < 10.0, f"miss={r['miss_distance_m']} po={r['pitchover_end_time_s']}"
+
+
 def test_rv_lost_track_self_destructs():
     """RV-4/RV-0.3: an RV whose target track is dropped (merged_into -1) with no reacquisition self-destructs
     rv.lost_selfdestruct_s (60 s) after the drop, the truth's clock carrying the lead (the drop + lead + 60 s);
@@ -2789,7 +2826,7 @@ def test_rv_lost_track_self_destructs():
     def run(reacquire):
         sim = prop.LiveSim(sc)
         k0 = int(sim.rv_rows[0])
-        rv_src = rvl.RvSource(lambda: sim.truth())
+        rv_src = rvl.RvSource(lambda: sim.sc)
         sim.set_target_supply(rv_src.supply, rv_src.lost)
         sim.advance_to(6.0)
         assert sim.active[k0] and np.isnan(sim.rv_t_po[k0])      # held: the feed has sent nothing yet

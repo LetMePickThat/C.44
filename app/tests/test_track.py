@@ -1097,10 +1097,50 @@ def test_rv_feed_messages_played_equal_headless(plan_s2, tmp_path):
     assert back[-1]["kind"] == "drop" and back[-1]["merged_into"] == -1 and back[-1]["t_s"] == drops[0]["t_s"]
 
 
+def test_rv_feed_history_covers_the_truth_lead(plan_s2, tmp_path):
+    """RV-3: an unengaged track keeps a ring buffer of its recent states (RV_HIST_LEN); priming RvSource with it
+    before a live launch lets the truth guide the RV from its launch while the readers' truth view is still stale
+    (TruthStream.inject recomputes the 10 s look-ahead before the caller refreshes the view)."""
+    from sim.rv_link import RvSource, LEAD_S
+    from radar.loop.track import RV_HIST_LEN
+    from truth import live_events as lev
+    from truth import scenario as scn
+    from truth.stream import TruthStream
+    mission, res = plan_s2
+    f, _p = _engines(res, mission, tmp_path, _fixed)
+    f.run_to(20.0, 1.0)
+    tm = f.cm.tm
+    tid = next(iter(tm.tracks))
+    hist = tm.rv_history(tid)
+    assert len(hist) == RV_HIST_LEN and all(m["track"] == tid for m in hist)
+    assert [m["t_s"] for m in hist] == [20.0 - RV_HIST_LEN + 1 + k for k in range(RV_HIST_LEN)]
+
+    sc = scn.normalise({
+        "meta": {"name": "rv-prime", "epoch_utc": "2050-01-01T00:00:00Z", "duration_s": 120.0},
+        "central_body": "sun",
+        "ship": {"orbit": {"type": "elements", "a_km": 1.496e8, "e": 0.0, "i_deg": 0.0, "raan_deg": 0.0,
+                           "argp_deg": 0.0, "nu_deg": 0.0}},
+        "objects": [{"id": "K1", "class": "SHIP", "state": {"type": "relative", "range_km": 300.0, "phi_deg": 0.0,
+                                                            "eps_deg": 90.0, "v_close_mps": 2000.0}}]})
+    stream = TruthStream(sc)
+    stream.advance_to(35.0)                                    # the truth's 10 s look-ahead at radar t = 25 s
+    view = {"tr": stream.truth()}                              # the readers' view (no RV yet)
+    rv_src = RvSource(lambda: stream.sc)
+    stream.set_target_supply(rv_src.supply, rv_src.lost)
+    rv_src.push(hist)                                          # RadarPlayer.prime_rv_feed at the live launch
+    t_eff = 26.0
+    stream.inject(lev.event(1, "launch", 25.0, t_eff,
+                            {"n": 1, "target": {"source": "track", "id": tid}, "block": "-Y"}))
+    k0 = int(stream.sim.rv_rows[0])
+    assert stream.sim.spawned[k0] and float(stream.sim.rv_w[k0, 0]) != 0.0   # slewing during the rebuild
+    view["tr"] = stream.truth()                                # world._view() after inject
+    assert rv_src.supply("ship/RV#0", t_eff + LEAD_S) is not None
+
+
 def test_rv_picture_freshness_and_extrapolation():
-    """RV-3: RvPicture gives the truth the latest feed message sent by t - sim.stream.lead_s (the truth's lead over
-    the radar), extrapolated to the radar's instant t - lead_s at constant velocity (the tracker's state prediction
-    model, radar/loop/track.py _predict); nothing before the first message; reset empties it."""
+    """RV-3 / RV-0.2: RvPicture gives the truth the latest feed message sent by t - sim.stream.lead_s (the truth's
+    lead over the radar), extrapolated to the consumption instant t at constant velocity (the tracker's state
+    prediction model, radar/loop/track.py _predict); nothing before the first message; reset empties it."""
     from infra.params import P
     from sim.rv_link import RvPicture
     lead = float(P.get("sim.stream.lead_s"))
@@ -1109,40 +1149,32 @@ def test_rv_picture_freshness_and_extrapolation():
     pic.push([{"t_s": 10.0, "track": 7, "kind": "state", "t_est_s": 10.0,
                "r_km": [1000.0, 0.0, 0.0], "v_kms": [-1.0, 0.5, 0.0]}])
     assert pic.state(7, 10.0 + lead - 0.5) is None                 # (not yet sent at t - lead)
-    r, v = pic.state(7, 10.0 + lead)
-    assert np.allclose(r, [1000.0, 0.0, 0.0], atol=1e-12) and np.allclose(v, [-1.0, 0.5, 0.0])
-    r, _v = pic.state(7, 10.0 + lead + 5.0)                        # (extrapolated 5 s past t - lead, at constant velocity)
-    assert np.allclose(r, [1000.0 - 5.0, 2.5, 0.0], atol=1e-9)
+    r, v = pic.state(7, 10.0 + lead)                               # (carried the lead to the consumption instant)
+    assert np.allclose(r, [1000.0 - lead, 0.5 * lead, 0.0], atol=1e-12) and np.allclose(v, [-1.0, 0.5, 0.0])
+    r, _v = pic.state(7, 10.0 + lead + 5.0)                        # (15 s past t_est_s, at constant velocity)
+    assert np.allclose(r, [1000.0 - lead - 5.0, 0.5 * (lead + 5.0), 0.0], atol=1e-9)
     pic.push([{"t_s": 20.0, "track": 7, "kind": "state", "t_est_s": 20.0,
                "r_km": [990.0, 5.0, 0.0], "v_kms": [-1.0, 0.5, 0.0]}])
     r, _v = pic.state(7, 20.0 + lead)
-    assert np.allclose(r, [990.0, 5.0, 0.0], atol=1e-12)
+    assert np.allclose(r, [990.0 - lead, 5.0 + 0.5 * lead, 0.0], atol=1e-12)
+    r, _v = pic.state(7, 20.0 + lead - 0.5)                        # the newer message is not usable yet: use t = 10 s
+    assert np.allclose(r, [1000.0 - (10.0 + lead - 0.5), 0.5 * (10.0 + lead - 0.5), 0.0], atol=1e-12)
     pic.reset()
     assert pic.state(7, 100.0) is None
 
 
 def test_rv_engaged_own_rvs_in_flight():
-    """RV-3: the engaged tracks are the targets of the ownship's RVs in flight only: launched, their PN run not
-    over, not impacted, a launch of source "track"; a truth target needs no feed, an enemy ship's RV none (D6)."""
-    import types
+    """RV-3: the engaged tracks come from the ownship's own launch log only: its track-sourced launches made up to
+    t; a truth target needs no feed, a cancelled launch and an enemy ship's launch none, and no truth record is read."""
     from sim.rv_link import RvSource
-    nan = float("nan")
-    truth = types.SimpleNamespace(
-        ids=["ship", "K1", "ship/RV#0", "ship/RV#1", "S1/RV#0"],
-        t_impact_s=np.array([nan, nan, nan, nan, nan]),
-        rv={"ship/RV#0": {"launcher": "ship", "target": 7, "launched": True, "miss_distance_m": None},
-            "ship/RV#1": {"launcher": "ship", "target": "K1", "launched": True, "miss_distance_m": None},
-            "S1/RV#0": {"launcher": "S1", "target": 9, "launched": True, "miss_distance_m": None}})
-    src = RvSource(lambda: truth)
-    assert src.engaged(30.0) == {7}
-    truth.rv["ship/RV#0"]["launched"] = False
+    sc = {"ship": {"launches": [
+        {"t_s": 5.0, "n": 1, "target": {"source": "track", "id": 7}},
+        {"t_s": 10.0, "n": 1, "target": "K1"},
+        {"t_s": 15.0, "n": 1, "target": {"source": "track", "id": 8}, "cancelled": True}]},
+        "objects": [{"id": "S1", "launches": [{"t_s": 1.0, "n": 1, "target": {"source": "track", "id": 9}}]}]}
+    src = RvSource(lambda: sc)
     assert src.engaged(4.0) == set()
-    truth.rv["ship/RV#0"]["launched"] = True
-    truth.rv["ship/RV#0"]["miss_distance_m"] = 12.5                # (its PN run is over: ballistic)
-    assert src.engaged(30.0) == set()
-    truth.rv["ship/RV#0"]["miss_distance_m"] = None
-    truth.t_impact_s[2] = 20.0                                     # (impacted at 20 s)
-    assert src.engaged(30.0) == set() and src.engaged(15.0) == {7}
+    assert src.engaged(5.0) == {7} and src.engaged(30.0) == {7}
 
 
 def test_rv_picture_merge_alias_lost_and_reacquisition():
@@ -1160,39 +1192,33 @@ def test_rv_picture_merge_alias_lost_and_reacquisition():
                "v_kms": [0.0, 1.0, 0.0]}])
     pic.push([{"t_s": 20.0, "track": 7, "kind": "drop", "merged_into": 3}])
     r, v = pic.state(7, 12.0 + lead + 2.0)                         # a merge: answered by the kept track's state
-    assert np.allclose(r, [50.0, 2.0, 0.0]) and np.allclose(v, [0.0, 1.0, 0.0])
+    assert np.allclose(r, [50.0, lead + 2.0, 0.0]) and np.allclose(v, [0.0, 1.0, 0.0])
     assert pic.lost_deadline(7) is None                            # a merge is not a loss
     pic.push([{"t_s": 25.0, "track": 3, "kind": "drop", "merged_into": 9},
               {"t_s": 26.0, "track": 9, "kind": "state", "t_est_s": 26.0, "r_km": [20.0, 0.0, 0.0],
                "v_kms": [0.0, 0.0, 1.0]}])
     r, _v = pic.state(7, 26.0 + lead)                              # the chain followed (7 -> 3 -> 9)
-    assert np.allclose(r, [20.0, 0.0, 0.0])
+    assert np.allclose(r, [20.0, 0.0, lead])
     pic.push([{"t_s": 40.0, "track": 9, "kind": "drop", "merged_into": -1}])
     assert pic.lost_deadline(7) == 40.0 + lead + rvl.LOST_SELFDESTRUCT_S    # the loss reaches through the chain
     r, _v = pic.state(7, 40.0 + lead + 10.0)                       # the window: the last state extrapolated on
-    assert r is not None and np.allclose(r, [20.0, 0.0, 24.0])
+    assert r is not None and np.allclose(r, [20.0, 0.0, lead + 24.0])
     pic.push([{"t_s": 50.0, "track": 9, "kind": "state", "t_est_s": 50.0, "r_km": [10.0, 0.0, 0.0],
                "v_kms": [0.0, 0.0, 1.0]}])
     assert pic.lost_deadline(7) is None                            # (D10: the number taken back)
     r, _v = pic.state(7, 50.0 + lead)
-    assert np.allclose(r, [10.0, 0.0, 0.0])
+    assert np.allclose(r, [10.0, 0.0, lead])
     pic.reset()
     assert pic.lost_deadline(7) is None and pic.state(7, 100.0) is None
 
 
 def test_rv_source_merge_selfdestruct_and_engaged():
-    """RV-4: RvSource.engaged resolves a merged target to the kept track's number (the radar must publish it) and
-    leaves out a self-destructed RV; RvSource.lost answers the RV's self-destruct instant (None while the target
-    is live, merged, or re-acquired)."""
-    import types
+    """RV-4: RvSource.engaged resolves a merged target to the kept track's number from the own launch log only;
+    RvSource.lost answers the RV's self-destruct instant (None while the target is live, merged, or re-acquired)."""
     from sim import rv_link as rvl
-    nan = float("nan")
-    truth = types.SimpleNamespace(
-        ids=["ship", "K1", "ship/RV#0"],
-        t_impact_s=np.array([nan, nan, nan]),
-        rv={"ship/RV#0": {"launcher": "ship", "target": 7, "launched": True, "miss_distance_m": None,
-                          "self_destruct_time_s": None}})
-    src = rvl.RvSource(lambda: truth)
+    src = rvl.RvSource(lambda: {"ship": {"launches": [
+        {"t_s": 5.0, "n": 1, "target": {"source": "track", "id": 7}},
+        {"t_s": 10.0, "n": 1, "target": "K1"}]}})
     src.push([{"t_s": 10.0, "track": 7, "kind": "state", "t_est_s": 10.0, "r_km": [1e3, 0.0, 0.0],
                "v_kms": [-1.0, 0.0, 0.0]}])
     assert src.engaged(30.0) == {7} and src.lost("ship/RV#0") is None
@@ -1201,8 +1227,7 @@ def test_rv_source_merge_selfdestruct_and_engaged():
     assert src.lost("ship/RV#0") is None                           # a merge is not a loss
     src.push([{"t_s": 30.0, "track": 3, "kind": "drop", "merged_into": -1}])
     assert src.lost("ship/RV#0") == 30.0 + rvl.LEAD_S + rvl.LOST_SELFDESTRUCT_S
-    truth.rv["ship/RV#0"]["self_destruct_time_s"] = 101.0
-    assert src.engaged(120.0) == set()                             # gone: no feed any more
+    assert src.engaged(120.0) == {3}
 
 
 def test_rv_feed_drop_on_track_end(plan_s2, tmp_path):

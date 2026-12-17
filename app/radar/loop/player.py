@@ -698,6 +698,14 @@ class RadarPlayer:
             if source is not None:
                 source.reset()
 
+    def prime_rv_feed(self, tids) -> None:
+        """(RV-3) Push the buffered states of tracks about to be engaged by a live launch injected into the
+        truth's look-ahead before the next engine step."""
+        with self._lock:
+            if self._rv_src is not None:
+                for tid in tids:
+                    self._rv_src.push(self._eng.cm.tm.rv_history(int(tid)))
+
     def uplink(self, t: Optional[float] = None) -> Tuple[int, Optional[float]]:
         """(Uplink) (friendly objects held, sent instant of the last message received) at t (default: the engine's)."""
         with self._lock:
