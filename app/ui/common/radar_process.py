@@ -179,6 +179,9 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
         player = RadarPlayer(lambda: FastEngine(setup.inputs, setup.mission, seed=setup.seed, tables_path=tp))
         from sim.datalink import UplinkSource        # (uplink: the friendly objects' own positions, truth read at each call)
         player.set_uplink(UplinkSource(lambda: (setup.oracle.sc, setup.oracle.truth)))
+        from sim.rv_link import RvSource             # (RV-3: the radar -> RV guidance feed, the truth consuming it)
+        rv_src = RvSource(lambda: setup.oracle.truth)                  #   ahead, through the target-state supplier)
+        player.set_rv_source(rv_src)
         # (the mission plans at their instants; without them RULES LIGHT online: Mission_plans_specification.md)
         replanner = setup.replanner(background=True)
         if setup.model == "realtime":                  # (RT-6: the live plan of the start adopted here)
@@ -196,6 +199,7 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
         if world is not None:                        # (RTT-3: its views renewed with the oracle's)
             world.readers.append(meter)
             world.start_worker()
+            world.stream.set_target_supply(rv_src.supply, rv_src.lost)   # (RV-3: the truth ahead feeds its RVs on the feed; RV-4: the self-destructions)
             from truth import shared as tsh          # RTT-4: the display's look-ahead record, shared
             from truth.stream import StreamWorker, TruthStream
             send("progress", "real-time truth: the display's look-ahead record", -1.0)

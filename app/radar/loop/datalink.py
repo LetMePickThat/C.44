@@ -39,6 +39,7 @@ from typing import Dict, Iterable, List, Optional, Tuple
 from infra.params import P
 
 LATENCY_S = float(P.get("datalink.latency_s"))
+RV_PERIOD_S = float(P.get("datalink.rv_period_s"))    # RV-0.1/RV-3: the radar -> RV feed's emission period
 MSG_FIELDS = ("t_s", "track", "kind", "t_est_s", "frame", "r_km", "v_kms", "sigma_r_km", "sigma_deg", "sigma_v_kms",
               "identity", "cls", "merged_into")
 KINDS = ("state", "drop")

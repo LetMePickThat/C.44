@@ -45,10 +45,20 @@ class TruthStream:
         self.sc = sc                                     # the scenario run: base_sc with the live events
         self.events: list = []                           # the live events in force (RTT-5a), in their order
         self.sim = LiveSim(sc)
+        self.target_supply = None                        # (RV-3) the RV targets' state supplier, re-set on a rebuild
+        self.rv_lost = None                              # (RV-4) its lost callback (the self-destruct instants)
         self.duration = self.sim.duration
         self.epoch = 0
         self.geo: Optional[GeometryStream] = GeometryStream(self) if with_geometry else None
         self.shared = None                               # truth.shared.SharedRecord, when the record is shared (task 7)
+
+    def set_target_supply(self, supply, lost=None) -> None:
+        """(RV-3) The supplier of the launched RVs' target states (World.set_target_supply), kept and re-set on
+        the new world of every rebuild (a seek back, a live event taken up). lost (RV-4): the self-destruct
+        callback, kept the same way."""
+        self.target_supply = supply
+        self.rv_lost = lost
+        self.sim.set_target_supply(supply, lost)
 
     # ------------------------------------------------------------------ state
     @property
@@ -154,6 +164,8 @@ class TruthStream:
         else:                                            # (a shared record: a new generation at publish, DW-2)
             new.restore(ck, source=old)
         self.sim, self.sc, self.events = new, sc, list(events)
+        if self.target_supply is not None:               # (RV-3: the new world feeds its RVs the same way)
+            new.set_target_supply(self.target_supply, self.rv_lost)
         self.epoch += 1
         if self.geo is not None:
             self.geo.prep = None                         # (prepared on the scenario: taken again)

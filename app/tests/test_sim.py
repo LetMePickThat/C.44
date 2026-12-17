@@ -2669,6 +2669,154 @@ def test_rv_launches_format():
     assert [la["target"] for la in s["ship"]["launches"]] == ["S9", "S9/RV#0"] and scn.validate(s) == []
 
 
+def test_rv_launches_target_reference_format():
+    """RV-1/RV-3 (user, 16 December 2026: RVs on targets of every information source): a launch's target may be a
+    reference {"source": "truth" | "track" | "manual", "id"}; a plain name stays a truth target (the test scenarios
+    unchanged); a truth id passes the same checks as a plain name (the launcher itself and its own RVs refused, an
+    unknown id refused, a rename followed); "track" (RV-3) takes the track number (an integer), no existence check
+    (the RV waits for the track); "manual" is reserved, refused until RV-8; a malformed reference refused with a
+    clear message."""
+    sc = _base()
+    sc["objects"].append({"id": "S1", "class": "SHIP", "identity": "hostile",
+                          "state": {"type": "relative", "range_km": 500.0, "phi_deg": 10.0, "eps_deg": 0.0,
+                                    "v_close_mps": 0.0},
+                          "launches": [{"t_s": 5.0, "n": 2, "target": {"source": "truth", "id": "ship"}}]})
+    sc["ship"]["launches"] = [{"t_s": 10.0, "n": 3, "target": {"source": "truth", "id": "S1"}},
+                              {"t_s": 12.0, "n": 1, "target": {"source": "track", "id": 7}}]
+    assert scn.validate(sc) == []
+    assert scn.target_ref(sc["ship"]["launches"][0]) == ("truth", "S1")
+    assert scn.target_ref(sc["ship"]["launches"][1]) == ("track", 7)
+    assert scn.target_ref(sc["objects"][1]["launches"][0]) == ("truth", "ship")
+    assert scn.target_ref({"target": "S1"}) == ("truth", "S1") and scn.target_ref({"target": 3}) == (None, None)
+
+    def errs(change):
+        s = copy.deepcopy(sc)
+        change(s)
+        return " | ".join(scn.validate(s))
+    assert "launcher itself" in errs(lambda s: s["ship"]["launches"][0].__setitem__(
+        "target", {"source": "truth", "id": "ship"}))
+    assert "unknown" in errs(lambda s: s["ship"]["launches"][0].__setitem__(
+        "target", {"source": "truth", "id": "S9"}))
+    assert "must be a name or a reference" in errs(lambda s: s["ship"]["launches"][0].__setitem__(
+        "target", {"source": "track", "id": "T-1"}))
+    assert "must be a name or a reference" in errs(lambda s: s["ship"]["launches"][0].__setitem__(
+        "target", {"source": "track", "id": -1}))
+    assert "reserved, not implemented yet (RV-8)" in errs(lambda s: s["objects"][1]["launches"][0].__setitem__(
+        "target", {"source": "manual", "id": "M-1"}))
+    for bad in ({"source": "radar", "id": "T-1"}, {"source": "truth"}, {"source": "truth", "id": ""},
+                {"source": "truth", "id": "S1", "extra": 1}, {"id": "S1", "src": "truth"}):
+        assert "must be a name or a reference" in errs(lambda s, b=bad: s["ship"]["launches"][0].__setitem__(
+            "target", b))
+    assert "a target is needed" in errs(lambda s: s["ship"]["launches"][0].__setitem__("target", 3))
+    s = copy.deepcopy(sc)
+    s["objects"][1]["id"] = "S9"
+    scn.rename_refs(s, "S1", "S9")
+    assert s["ship"]["launches"][0]["target"] == {"source": "truth", "id": "S9"} and scn.validate(s) == []
+
+
+def test_rv_launch_truth_reference_is_bit_equal_to_a_plain_name():
+    """RV-1: a launch on a truth target written as a reference {"source": "truth", "id"} propagates exactly like the
+    same launch on the plain name (record equal to the bit); the record's target is the resolved truth id in both
+    cases (G10: the test scenarios keep their plain names, unchanged)."""
+
+    def sc_with(target):
+        sc = _base()
+        sc["meta"]["duration_s"] = 60.0
+        sc["groups"] = []
+        sc["objects"][0]["manoeuvres"] = []
+        sc["objects"][0]["state"] = {"type": "relative", "range_km": 300.0, "phi_deg": 0.0, "eps_deg": 90.0,
+                                     "v_close_mps": 2000.0}
+        sc["ship"]["launches"] = [{"t_s": 5.0, "n": 2, "target": target, "block": "-Y"}]
+        return scn.normalise(sc)
+
+    a = prop.propagate(sc_with("K1"))
+    b = prop.propagate(sc_with({"source": "truth", "id": "K1"}))
+    assert np.array_equal(a.r_km, b.r_km, equal_nan=True) and np.array_equal(a.v_kms, b.v_kms, equal_nan=True)
+    assert a.ids == b.ids and a.rv == b.rv and a.rv["ship/RV#0"]["target"] == "K1"
+
+
+def test_rv_guidance_on_a_supplied_target_state():
+    """RV-2: a launched RV of source "track" guides on the target state the supplier gives at each sub-step start
+    (RV-3 will feed it from the radar's data link), not on the truth: while the supplier knows no target the RV is
+    held (nose kept, no PN); once known (here a point appearing at t = 8 s, held 5 km aside K1's truth path) it
+    intercepts the supplied point (miss of metres to it, kilometres to the truth K1)."""
+    sc = _base()
+    sc["meta"]["duration_s"] = 90.0
+    sc["groups"] = []
+    sc["objects"][0]["manoeuvres"] = []
+    sc["objects"][0]["state"] = {"type": "relative", "range_km": 300.0, "phi_deg": 0.0, "eps_deg": 90.0,
+                                 "v_close_mps": 2000.0}
+    sc["ship"]["launches"] = [{"t_s": 5.0, "n": 1, "target": {"source": "track", "id": 7}, "block": "-Y"}]
+    sc = scn.normalise(sc)
+    sim = prop.LiveSim(sc)
+    k0 = int(sim.rv_rows[0])
+    assert sim.rv_ext[k0] and sim.rv_tgt[k0] == -1
+    k1 = sim.idx["K1"]
+    off = np.array([0.0, 5.0, 0.0])                              # the supplied point: K1's state, 5 km aside
+
+    def supply(kid, t):
+        if t < 8.0:                                              # the target unknown before t = 8 s
+            return None
+        return sim.x[k1, :3] + off, sim.x[k1, 3:].copy()
+
+    sim.set_target_supply(supply)
+    sim.advance_to(6.0)
+    assert not sim.pn_on[k0] and np.isnan(sim.rv_t_po[k0])       # no target known yet: held, no PN
+    sim.run()
+    tr = sim.truth()
+    r = tr.rv["ship/RV#0"]
+    i, j = tr.ids.index("ship/RV#0"), tr.ids.index("K1")
+    closest_k1 = np.nanmin(np.linalg.norm((tr.r_km[:, i] - tr.r_km[:, j]) * 1e3, axis=1))
+    assert r["launched"] and r["miss_distance_m"] is not None and r["miss_distance_m"] < 50.0
+    assert closest_k1 > 2000.0                                   # intercepted the supplied point, not the truth K1
+
+
+def test_rv_lost_track_self_destructs():
+    """RV-4/RV-0.3: an RV whose target track is dropped (merged_into -1) with no reacquisition self-destructs
+    rv.lost_selfdestruct_s (60 s) after the drop, the truth's clock carrying the lead (the drop + lead + 60 s);
+    a "state" newer than the drop (D10: a reacquisition) cancels it. The RV is held here (the feed sends nothing
+    before the drop): the kill is the lost deadline's, not the guidance's."""
+    from sim import rv_link as rvl
+    sc = _base()
+    sc["meta"]["duration_s"] = 130.0
+    sc["groups"] = []
+    sc["objects"][0]["manoeuvres"] = []
+    sc["objects"][0]["state"] = {"type": "relative", "range_km": 300.0, "phi_deg": 0.0, "eps_deg": 90.0,
+                                 "v_close_mps": 2000.0}
+    sc["ship"]["launches"] = [{"t_s": 5.0, "n": 1, "target": {"source": "track", "id": 7}, "block": "-Y"}]
+    sc = scn.normalise(sc)
+
+    def run(reacquire):
+        sim = prop.LiveSim(sc)
+        k0 = int(sim.rv_rows[0])
+        rv_src = rvl.RvSource(lambda: sim.truth())
+        sim.set_target_supply(rv_src.supply, rv_src.lost)
+        sim.advance_to(6.0)
+        assert sim.active[k0] and np.isnan(sim.rv_t_po[k0])      # held: the feed has sent nothing yet
+        rv_src.push([{"t_s": 20.0, "track": 7, "kind": "drop", "merged_into": -1}])
+        deadline = 20.0 + rvl.LEAD_S + rvl.LOST_SELFDESTRUCT_S
+        assert rv_src.lost("ship/RV#0") == deadline
+        if reacquire:
+            k1 = sim.idx["K1"]
+            off = np.array([0.0, 5.0, 0.0])
+            rv_src.push([{"t_s": 25.0, "track": 7, "kind": "state", "t_est_s": 25.0,
+                          "r_km": list(sim.x[k1, :3] + off), "v_kms": list(sim.x[k1, 3:])}])
+            assert rv_src.lost("ship/RV#0") is None              # (D10: the number taken back)
+        sim.advance_to(deadline - 5.0)
+        assert sim.active[k0] and np.isnan(sim.rv_t_sd[k0])
+        sim.advance_to(deadline + 5.0)
+        return sim, k0
+
+    sim, k0 = run(False)
+    assert not sim.active[k0]                                    # self-destructed at its deadline
+    r = sim.truth().rv["ship/RV#0"]
+    assert r["self_destruct_time_s"] is not None
+    assert abs(r["self_destruct_time_s"] - (20.0 + rvl.LEAD_S + rvl.LOST_SELFDESTRUCT_S)) < sim.dt + 1e-9
+    assert r["launched"] and r["miss_distance_m"] is None
+    sim2, k0b = run(True)
+    assert sim2.active[k0b] and sim2.truth().rv["ship/RV#0"]["self_destruct_time_s"] is None
+
+
 def test_pn_and_attitude_target_launched_rv():
     """Phase 6 (user, 14 December 2026): a pn manoeuvre of the ship, an object or a group, and an attitude of type
     "target", may aim at a launched RV "<launcher>/RV#<k>" (an RV of the same side too), never at the row itself nor

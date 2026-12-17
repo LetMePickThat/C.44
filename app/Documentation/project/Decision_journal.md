@@ -4856,3 +4856,87 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   (section 6.1), the design reference, the working notes; KVL-1..4 stay dropped, folded into the RV lots; RTT-5b stays
   done (the RV launch during the play exists through DW-4 / DW-5, its target on a radar track is RV-3 / RV-5). To be
   carried out by another agent, starting with RV-0 (framing with the user, values asked).
+- RV-0, 17 December 2026 (user, the framing of the RV lots answered before any code): the radar -> RV guidance
+  feed is periodic, at each multiple of `datalink.rv_period_s` 1 s [V] the radar engine publishes the state of every
+  engaged track (a target of a launched RV), the D2/D4 event-driven downlink unchanged; its latency is
+  `datalink.latency_s` 0 s [D], a state consumed as soon as received and extrapolated to the consumption instant by
+  the tracker's own prediction (the D4 amendment), so no dedicated latency and no truth re-computation against the
+  truth's 10 s lead (the RV-3 hard point); a lost target track: the RV keeps guiding on the last estimate extrapolated
+  at constant velocity, self-destruction `rv.lost_selfdestruct_s` 60 s [V] after the track's drop without
+  reacquisition (ballistic fallback and immediate self-destruction rejected); truth targets only in the TRUTH view
+  (debug, tests). Written in Realtime_truth_specification.md 6.1 (RV-0 decisions, RV-0.1 to RV-0.4), MVP_progress
+  (RV-0 done); nothing coded.
+- RV-1, 17 December 2026 (user's lot of 16 December, coded after the RV-0 framing): a launch's target may be a
+  reference {"source": "truth" | "track" | "manual", "id"} in launches[] and in the live launch event; a plain name
+  stays a truth target (the test scenarios unchanged, G10). `scenario.target_ref()` is the single resolution point
+  (a plain name is ("truth", the name)); a truth id passes the same checks as the plain name (the launcher itself and
+  its own RVs refused, an unknown id refused, `rename_refs` follows a rename); "track" and "manual" are refused by
+  validate, reserved for RV-3 / RV-8; the live event is checked through `live_events.check` -> `scenario.validate`.
+  The truth source is kept bit-equal (the record's target the resolved id, the propagation unchanged; no MODEL_VERSION
+  bump, the cached cases invalidated by the truth/ edit all the same). Tests (fast, named):
+  test_rv_launches_target_reference_format, test_rv_launch_truth_reference_is_bit_equal_to_a_plain_name,
+  test_live_launch_event_carries_a_target_reference.
+- RV-2, 17 December 2026 (user: RV-2 alone first, then RV-3; the framing answers of RV-3 taken already: a track
+  target's id an integer number, the RV waiting for the track to exist; a lost track's behaviour (last estimate
+  extrapolated, self-destruction after rv.lost_selfdestruct_s 60 s) left to RV-4): the RV guidance reads a supplied
+  target state. `World.set_target_supply((kid, t) -> (r_km, v_kms) | None)` and `World._tgt_states` sample the
+  targets' states at each sub-step start: a truth target's state is a copy of x (bit-equal, no MODEL_VERSION bump),
+  a supplied one (its launch's source "track", `rv_ext`) comes from the supplier, held over the sub-step (as the
+  truth target's was), extrapolated between updates by the supplier itself (RV-3: the radar's estimate carried to t
+  by the tracker's prediction); an RV whose supplied target is unknown at t is held, nose kept, no PN. The numba
+  kernels (`_rv_one`, `rv_control_all/par`, `_pn_one`, `pn_update_all`, `pn_step`) take target state arrays and
+  known flags instead of the truth index; `pn_command_x` (RK4's compiled step and the numpy `_accel`) serves the
+  supplied targets, the truth index paths untouched; the editor's preview excludes the supplied targets (approximate
+  anyway). Cached cases invalidated by the truth/ edit. Test (fast, named):
+  test_rv_guidance_on_a_supplied_target_state.
+- RV-3, 17 December 2026 (user's lot of 16 December, the framing answers of RV-3 applied: journal rv.* v18, the
+  engaged tracks the ownship's RVs in flight, the end-to-end test built in test code): the radar -> RV guidance feed
+  in service. The tracker publishes a "state" message per engaged track at each CMS cycle (the 1 s absolute grid:
+  the same instant in both engines, so the same messages played and headless; the D4 extrapolation, _state_msg
+  shared with the data link's); the engaged set (the targets of the ownship's RVs in flight, read from the truth)
+  is pushed by the sim before each engine stretch, in the Player and in the headless run. The truth consumes the
+  feed through the RV-2 target-state supplier: sim/rv_link.py RvPicture answers the latest message sent by
+  t - sim.stream.lead_s (the truth's lead over the radar), extrapolated to the radar's instant t - lead_s at constant
+  velocity (the tracker's state prediction model; the truth's t and the radar's t - lead_s are the same physical
+  instant, so no lead is added to the carried velocity; the hard point of the lead settled without a latency nor a
+  truth re-computation, RV-0.2);
+  no "drop" in this step: a lost track's last state goes on being extrapolated (RV-0.3, the self-destruction and the
+  track's life are RV-4). validate() accepts a launch's {"source": "track", "id": the integer track number} with no
+  existence check (the RV waits for the track to exist, as for an RV before its launch); "manual" stays reserved
+  (RV-8). New value datalink.rv_period_s 1 s [V]; radar journal v18 (rv.*); MODEL_VERSION 6.67.0 (the tracker
+  changed; the cached cases invalidated). Tests (fast, named): test_rv_feed_messages_played_equal_headless,
+  test_rv_picture_freshness_and_extrapolation, test_rv_engaged_own_rvs_in_flight.
+- RV-4, 17 December 2026 (the target track's life; the RV-0.3 behaviour implemented): the feed sends a "drop"
+  when an engaged track ends — merged_into the kept track at a merge (M4: the RV's target follows the kept
+  number), else -1 (lost, dropped, out of the DI); an ORT's transition too (an ORT is never a target). The drop
+  rides the feed whatever DATALINK UP (the ship's own RVs are fed). The world's side (sim/rv_link.py): RvPicture
+  redirects a merged track's queries to the kept number (the alias chains followed), arms the self-destruction
+  on a drop with merged_into -1: the last state goes on being extrapolated at constant velocity (RV-0.3) and
+  the RV self-destructs rv.lost_selfdestruct_s (60 s [V]) after the drop, the truth's clock carrying the lead
+  (t_drop + sim.stream.lead_s + 60 s); a "state" newer than the drop cancels it (D10: a reacquisition takes the
+  number back). The truth (truth/propagate.py): a new per-row array rv_t_sd (in the checkpoints' state), the
+  lost callback beside the RV-2 supplier (World.set_target_supply(supply, lost), kept and re-set on a stream
+  rebuild); at each sub-step the launched track-guided RVs whose deadline has come are deactivated (a PN-done
+  RV is ballistic to its impact: excepted), the record gains self_destruct_time_s. RvSource.engaged feeds the
+  kept number and leaves out the self-destructed; RvSource.lost answers the deadline. New value
+  rv.lost_selfdestruct_s 60 s [V] ([rv]); radar journal v19 (rv.kind, rv.merged_into); MODEL_VERSION 6.68.0
+  (the tracker changed; the cached cases invalidated). Tests (fast, named):
+  test_rv_picture_merge_alias_lost_and_reacquisition, test_rv_source_merge_selfdestruct_and_engaged,
+  test_rv_feed_drop_on_track_end, test_rv_lost_track_self_destructs.
+- RV-5, 17 December 2026 (the launch UI): the launch dialog is one functional window (the "UI only" mode is
+  gone). Its targets are grouped by source: the live radar tracks first — a track item's data the target
+  reference {"source": "track", "id": the tracker's number} (RV-1; the shown name the track's T-name, the
+  number the reference) — then the truth bodies (a plain name as the item's data, as before: the pre-existing
+  tests unchanged), a separator between the groups; the truth group only when the TRUTH view's key is on
+  (RV-0.4, debug); the manual group stays RV-8. A track's right click — in TAC DISP and in RADAR DATA (the
+  gate widened from TAC DISP to the radar's tracks shown) — offers "Launch RV at T0xx", greyed while the
+  Player does not offer launches or no round is left (KVL-2, launch_dialog.rounds_left); the entry chosen
+  emits the track's number and the launch window opens on the live tracks with the clicked one preselected
+  (the panel's open_launch_tracks; one window at a time, a second call brings the open one forward); Apply
+  requests the same live launch as a truth body's, the target the track's reference. The multi-track box
+  menu's launch entry is removed (a launch has one target, the single track's menu launches). The truth
+  object's right click "Launch RV at <object>" is unchanged (DW-4 L1). No MODEL_VERSION (UI only, no radar
+  model change, no new value). Files: ui/common/launch_dialog.py, ui/common/live_events_panel.py,
+  ui/common/sim_view.py, ui/gui/player_window.py. Tests (fast, named):
+  test_launch_dialog_track_targets_grouped, test_launch_track_entry_in_tracks_right_click,
+  test_open_launch_tracks_functional.

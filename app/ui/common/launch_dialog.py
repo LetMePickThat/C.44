@@ -1,23 +1,27 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Launch dialog (DW-4 L2, user 16 December 2026, Decision_journal.md "DW-4 L1-L9"): RVs launched by the ownship during
-the play, a truth live event of kind "launch" (truth/live_events.py SPAWN: item {"n", "target", "block"}).
+Launch dialog (DW-4 L2, user 16 December 2026, Decision_journal.md "DW-4 L1-L9"; RV-5, user 17 December 2026):
+RVs launched by the ownship during the play, a truth live event of kind "launch" (truth/live_events.py SPAWN:
+item {"n", "target", "block"}).
 
-  launch_targets(sc)   the bodies an ownship launch may aim at, in the scenario's order: its objects, its group
+  launch_targets(sc)   the truth bodies an ownship launch may aim at, in the scenario's order: its objects, its group
                        members "<group>#<k>", the RVs launched by the other ships "<launcher>/RV#<k>" (never the ship
                        nor one of its own RVs: truth/scenario.validate)
-  LaunchDialog         (not modal, as the manoeuvre dialog) the number of RVs, the target (default the body selected
-                       in the view when it is one), the instant asked (now, default, or a later instant); the block
-                       is the system's, never asked (user, 16 December 2026: the choice removed; item block "auto"); the rounds left shown (truth/cells: after every launch of the run; no cells
-                       block: no limit, L5). Apply refused here only for no target or more RVs than rounds left; the
-                       engine checks the rest and sets the effective instant (live_events.effective_t), a refusal
-                       said by ui/common/radar_layer.RadarLayer.event_refused.
+  LaunchDialog         (not modal, as the manoeuvre dialog) the number of RVs, the target, the instant asked (now,
+                       default, or a later instant); the block is the system's, never asked (user, 16 December 2026:
+                       the choice removed; item block "auto"); the rounds left shown (truth/cells: after every
+                       launch of the run; no cells block: no limit, L5). Apply refused here only for no target or
+                       more RVs than rounds left; the engine checks the rest and sets the effective instant
+                       (live_events.effective_t), a refusal said by ui/common/radar_layer.RadarLayer.event_refused.
                        applied("launch", t_asked_s, item): the signature of LiveEventsPanel.add_requested, so it
                        connects to RadarLayer.add_live_event as it is.
-The keys that open it (the VLS box's "Launch...", a truth object's "Launch RV at <object>") are DW-4 L1.
-On radar tracks (user, 16 December 2026: "Launch at <track>" in the track's right-click menu): the same window, its
-targets the tracks chosen, not functional (UI only: Apply greyed, nothing emitted, no logic yet).
+  The targets, grouped by source (RV-5): the live radar tracks first ("tracks": (shown name, tracker number) pairs,
+  a track target the reference {"source": "track", "id": the number}, RV-1), then the truth bodies (a plain name,
+  only with the TRUTH view's key on: RV-0.4), a separator between the groups; "manual" reserved (RV-8).
+The keys that open it (the VLS box's "Launch...", a truth object's "Launch RV at <object>" in the TRUTH view) are
+DW-4 L1; a track's right click in TAC DISP and RADAR DATA, "Launch RV at T0xx" (KVL-2 aligned on the dialog),
+opens it with that track preselected (RV-5, functional: the same live launch as a truth body's).
 """
 from __future__ import annotations
 
@@ -57,18 +61,20 @@ def rounds_left(sc: Optional[dict]) -> Optional[int]:
 
 
 class LaunchDialog(QDialog):
-    """RVs launched by the ownship (DW-4 L2). applied(kind, t_asked_s, item) at Apply."""
+    """RVs launched by the ownship (DW-4 L2, RV-5). applied(kind, t_asked_s, item) at Apply."""
+
     applied = pyqtSignal(str, float, dict)
 
     def __init__(self, sc: Optional[dict], t_now, t_max: float, target: Optional[str] = None, parent=None,
-                 tracks: Optional[List[str]] = None):
-        """t_now: the instant shown (a callable read at Apply for "now", or a number); tracks: the radar tracks' shown
-        names (the window on radar tracks, not functional: UI only)."""
+                 tracks: Optional[List[tuple]] = None, track: Optional[int] = None, truth_on: bool = True):
+        """t_now: the instant shown (a callable read at Apply for "now", or a number); tracks: the live radar
+        tracks (shown name, tracker number) for the dialog's radar group; track: one of them preselected (a
+        track's right click); truth_on: the TRUTH view's key (the truth group offered only with it, RV-0.4);
+        target: a truth body (or a track reference {"source": "track", "id": n}) preselected."""
         super().__init__(parent)
         self._t_now = t_now if callable(t_now) else (lambda v=float(t_now): v)
         self.left = rounds_left(sc)
-        self.tracks = list(tracks) if tracks else None
-        self.setWindowTitle("Ownship: launch RVs on radar tracks" if self.tracks else "Ownship: launch RVs")
+        self.setWindowTitle("Ownship: launch RVs")
         self.setModal(False)
         self.setAttribute(Qt.WA_DeleteOnClose)
         from ui.theme import chrome
@@ -87,10 +93,30 @@ class LaunchDialog(QDialog):
         self.rounds = QLabel("no inventory (no limit)" if self.left is None else f"{self.left}")
         f.addRow("Rounds left", self.rounds)
         self.target = QComboBox()
-        for tid in (self.tracks if self.tracks else launch_targets(sc)):
-            self.target.addItem(tid, tid)
-        if target is not None and self.target.findData(target) >= 0:
-            self.target.setCurrentIndex(self.target.findData(target))
+        groups = []
+        if tracks:
+            groups.append([(name, ("track", num)) for name, num in tracks])
+        if truth_on:
+            truth = launch_targets(sc)
+            if truth:
+                groups.append([(name, ("truth", name)) for name in truth])
+        first = True
+        for items in groups:
+            if not first:
+                self.target.insertSeparator(self.target.count())     # (RV-5: the groups by source)
+            first = False
+            for text, ref in items:
+                self.target.addItem(text, self._data(ref))
+        want = None
+        if track is not None:
+            want = self._data(("track", int(track)))
+        elif target is not None:
+            want = target if isinstance(target, str) else self._data(("track", target.get("id")))
+        if want is not None:
+            for i in range(self.target.count()):         # (findData's QVariant equality: a dict scanned by hand)
+                if self.target.itemData(i) == want:
+                    self.target.setCurrentIndex(i)
+                    break
         f.addRow("Target", self.target)
         when = QHBoxLayout()
         self.now = QCheckBox("now")
@@ -116,12 +142,16 @@ class LaunchDialog(QDialog):
         bb.rejected.connect(self.reject)
         lay.addWidget(bb)
         if self.target.count() == 0:
-            self.status.setText("No body to aim at.")
+            self.status.setText("No target to aim at.")
         if self.left == 0:
             self.status.setText("VLS: no round left.")
-        if self.tracks:                                  # (UI only, user 16 December 2026: no logic yet)
-            self.bt_apply.setEnabled(False)
-            self.status.setText("Launch on a radar track: not connected yet.")
+
+    @staticmethod
+    def _data(ref: tuple):
+        """The combo entry's user data for a (source, id) pair: the live item's target (a reference dict for a
+        track, a plain name for a truth body)."""
+        kind, val = ref
+        return {"source": "track", "id": int(val)} if kind == "track" else val
 
     def values(self, t_now: Optional[float] = None) -> tuple:
         """(kind, t_asked_s, item)."""
@@ -130,8 +160,6 @@ class LaunchDialog(QDialog):
                              "block": AUTO_BLOCK}     # (the system's block: user, 16 December 2026)
 
     def _apply(self) -> None:
-        if self.tracks:                                  # (UI only: nothing emitted)
-            return
         kind, t_req, item = self.values()
         if item["target"] is None:
             self.status.setText("Not applied: no target.")

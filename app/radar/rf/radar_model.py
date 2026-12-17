@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.66.0
+# Radar Performance Model - V6.68.0
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -1047,7 +1047,23 @@ from radar.rf import antenna
 from radar.rf import detection
 from infra.params import P
 
-MODEL_VERSION = "6.66.0"
+MODEL_VERSION = "6.68.0"
+
+# Changes V6.67.0 -> V6.68.0 (RV-4, user 17 December 2026, the target track's life): the radar -> RV guidance feed
+#   sends a "drop" when an engaged track ends: merged_into the kept track (a merge, M4: the RV's target follows the
+#   kept number) else -1 (lost, dropped, out of the DI; an ORT never: dropped at its ORT transition). Independent of
+#   DATALINK UP, like the feed's states. The truth keeps guiding on the last estimate extrapolated (RV-0.3) and
+#   self-destructs the RV rv.lost_selfdestruct_s (60 s [V]) after the drop; a reacquisition (a state newer than the
+#   drop, D10) cancels. New value: rv.lost_selfdestruct_s. Radar journal v19 (rv.kind, rv.merged_into).
+
+# Changes V6.66.0 -> V6.67.0 (RV-3, user 17 December 2026, the RV lots' step after RV-0/RV-1/RV-2): the radar -> RV
+#   guidance feed. The tracker publishes a "state" message (the D4 extrapolation, _state_msg shared with the data
+#   link's) for every engaged track (a target of one of the ownship's RVs in flight, the set pushed by the sim) at
+#   each CMS cycle (the 1 s absolute grid, the same instant in both engines: played = headless); the truth consumes
+#   the feed through the RV-2 target-state supplier, the latest message sent by t - sim.stream.lead_s extrapolated
+#   to t at constant velocity (the tracker's prediction model); a launch may target a track ({"source": "track",
+#   "id": the number}), the RV waiting for the track to exist; no drop in this step (RV-4: the track's life).
+#   New value: datalink.rv_period_s 1 s [V]. Radar journal v18 (rv.*).
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (infra/params.py): edit them there, not here.

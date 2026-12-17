@@ -53,6 +53,11 @@ central body (ICRF axes, km, km/s, s):
     alone, a_c clipped to 25 g), after burn-out the nose on the target and the DACS alone (75 g, the rest of the
     budget); the RV's acceleration decided at the start of each sub-step and held over it; once the range opens
     (PN end) DACS off, attitude frozen, ballistic;
+  - RV-2 (user, 17 December 2026: RVs on targets of every information source): a launched RV's target may be a
+    supplied state (its launch's source "track"; RV-3 feeds it from the radar's data link): the guidance reads a
+    target state given at each sub-step start (World.set_target_supply, held over the sub-step, extrapolated between
+    updates by the supplier), the truth targets unchanged (their states copies of x: bit-equal); an RV waits, nose
+    held, while its supplied target is unknown at t.
   - an object below the body's mean radius is marked impacted and stops; the ship below it (its own manoeuvres,
     user 29 October 2026: the radar is lost) ends the run there, its last record at the impact (Truth.t_s ends
     before meta.duration_s; nothing spawns after it).
@@ -94,6 +99,7 @@ SUN_MU = float(P.get("sim.sun_mu_km3_s2"))       # O2
 PARALLEL_MIN_ROWS = int(P.get("sim.parallel_min_rows"))   # C2: gravity on all the cores from this many rows
 _NO_BODIES, _NO_MU = np.zeros((0, 3)), np.zeros(0)  # no other body (sim.third_body false)
 _NO_EXTRA = np.zeros((0, 3))                          # no acceleration held over the step (fast.rk4_step)
+_NO_TGS = np.zeros((0, 6))                            # no supplied target state (fast.rk4_step, RV-2)
 _NO_GRID = np.zeros((4, 0, 3))                       # ... their grid (fast.coast_path)
 BURN_SUBSTEPS = 20                                 # manoeuvre node preview: a burn in this many RK4 steps at least
 SEED_SINGER, SEED_GROUP = 0, 1                     # L3: the generators named [seed, this, crc32(row id)]
@@ -690,7 +696,14 @@ class LiveSim:
         self.rv_dir = np.zeros((n, 3))                   # the thrust direction of the current sub-step
         kr = [i for i, w in enumerate(rows) if w.launch is not None]
         self.rv_rows = np.array(kr, int)
-        self.rv_tgt = np.array([self.idx.get(rows[i].launch[1]["target"], -1) for i in kr], int)
+        self.rv_tgt = np.full(n, -1, int)              # a launched RV's guidance target: a truth row, or -1 (RV-2:
+        self.rv_ext = np.zeros(n, bool)                # a supplied target's state, source "track": rv_tgt unused)
+        for i in kr:
+            _src, tid = scn.target_ref(rows[i].launch[1])
+            self.rv_tgt[i] = self.idx.get(tid, -1) if _src == "truth" else -1
+            self.rv_ext[i] = _src is not None and _src != "truth"
+        self._tgt_supply = None                        # RV-2: (kid, t) -> (r_km, v_kms) | None, set by the sim
+        self._rv_lost = None                           # RV-4: (kid) -> the self-destruct truth instant | None
         self.rv_t_ign = np.full(n, np.nan)               # its ignition and burn-out times (from its launch time)
         self.rv_t_end = np.full(n, np.nan)
         self.rv_g = np.full(n, kl.RV.motor_accel_mps2)  # its main motor acceleration (m/s2, dispersion step 4)
@@ -702,6 +715,7 @@ class LiveSim:
         self.rv_acc = np.zeros((n, 3))                   # C4: its thrust acceleration over the sub-step (km/s2, ICRF)
         self.rv_on = np.zeros(n, bool)                   # ... applied (motor running or DACS firing)
         self.rv_dacs = np.zeros(n)                       # DACS delta-v spent (m/s)
+        self.rv_t_sd = np.full(n, np.nan)                # (RV-4, RV-0.3) a track-guided RV's self-destruct instant
         self.axes = axes = body.equator()
         x, active, spawned = self.x, self.active, self.spawned
 
@@ -737,11 +751,13 @@ class LiveSim:
         for i in rv:
             self.pn_n[i], self.a_max[i] = float(P.get("sim.pn_n")), 0.0
         # each guided row's target (user, 29 October 2026: OWNSHIP's own RV toward SHIP_1): "target" of its pn
-        # manoeuvre, the ship (row 0) by default
+        # manoeuvre, the ship (row 0) by default; a launched RV's: its launch's truth target, -1 when the state is
+        # supplied (RV-2, source "track": rv_ext, rv_tgt)
         self.pn_tgt = np.zeros(n, int)
         for i in self.pn_rows:
             w = rows[i]
-            self.pn_tgt[i] = self.idx[w.pn.get("target", "ship") if w.pn is not None else w.launch[1]["target"]]
+            self.pn_tgt[i] = (self.idx[w.pn.get("target", "ship")] if w.pn is not None
+                              else self.rv_tgt[i])
         flyers = self.flyers = {0: att.Flyer(0, sc["ship"]["attitude"], axes)}
         flyers.update({i: att.Flyer(i, w.spec["attitude"], axes, w.cls) for i, w in enumerate(rows)
                        if i and "attitude" in w.spec and not w.group})
@@ -893,7 +909,7 @@ class LiveSim:
         if not self.active[src]:
             return False
         x = self.x
-        ti = self.idx.get(la["target"])
+        ti = self.idx.get(scn.target_ref(la)[1])
         to_tgt = x[ti, :3] - x[src, :3] if ti is not None and self.active[ti] else None
         if owner == "ship":
             from radar.rf import environment as env
@@ -957,12 +973,66 @@ class LiveSim:
         on = self.active[kr] & (self.rv_t_ign[kr] - 1e-9 <= t) & (t < self.rv_t_end[kr] - 1e-9)
         return bool((on & np.isnan(self.rv_t_po[kr])).any())
 
-    def _rv_wanted(self, i: int, tg: int, t: float) -> Optional[np.ndarray]:
+    def set_target_supply(self, supply, lost=None) -> None:
+        """RV-2: the supplier of the launched RVs' target states (a launch of source "track"): (kid, t) ->
+        (r_km, v_kms) or None (the target unknown at t). Queried at the sub-step instants; a state is held over
+        the sub-step (a truth target's state is read at its start too), extrapolated between updates by the
+        supplier itself (RV-3: the radar's estimate carried to t by the tracker's prediction). lost (RV-4):
+        (kid) -> the truth instant of the RV's self-destruction or None (its target track not dropped-lost),
+        consulted at each sub-step (RV-0.3)."""
+        self._tgt_supply = supply
+        self._rv_lost = lost
+
+    def _rv_selfdestructs(self, t: float) -> None:
+        """(RV-4, RV-0.3) The launched RVs of a supplied target whose lost deadline has come self-destruct at
+        this sub-step: deactivated, the instant kept for the record. A PN-done RV is ballistic to its impact:
+        left alone; a truth target never self-destructs."""
+        if self._rv_lost is None or not len(self.rv_rows):
+            return
+        kr = self.rv_rows
+        cand = kr[self.rv_ext[kr] & self.active[kr] & self.spawned[kr] & ~self.pn_done[kr] & np.isnan(self.rv_t_sd[kr])]
+        for i in cand.tolist():
+            d = self._rv_lost(self.rows[i].id)
+            if d is not None and float(d) <= t + 1e-9:
+                self.rv_t_sd[i] = float(t)
+                self.active[i] = False
+                self.pn_on[i] = False
+                self.rv_on[i] = False
+                self.rv_acc[i] = 0.0
+
+    def _tgt_states(self, rows: np.ndarray, t: float, x: Optional[np.ndarray] = None) -> Tuple[np.ndarray, np.ndarray]:
+        """(states (m, 6) at t, known (m,)) of the guided rows' targets: a truth target's state, a copy of x (the
+        run's states or, for the previous instant, the caller's copy; bit-equal to the former index reads), or the
+        supplier's state for a supplied target (NaN, False while unknown at t)."""
+        m = len(rows)
+        ts = np.full((m, 6), np.nan)
+        ok = np.zeros(m, bool)
+        if not m:
+            return ts, ok
+        ext = self.rv_ext[rows]
+        tg = self.rv_tgt[rows]
+        val = (tg >= 0) & ~ext
+        if val.any():
+            xx = self.x if x is None else x
+            act = val.copy()
+            act[val] = self.active[tg[val]]
+            ts[act] = xx[tg[act]]
+            ok |= act
+        for q in np.flatnonzero(ext):
+            if self._tgt_supply is not None:
+                got = self._tgt_supply(self.rows[rows[q]].id, float(t))
+                if got is not None:
+                    ts[q] = np.concatenate([np.asarray(got[0], float), np.asarray(got[1], float)])
+                    ok[q] = True
+        return ts, ok
+
+    def _rv_wanted(self, i: int, ts: np.ndarray, ok: bool, t: float) -> Optional[np.ndarray]:
         """The direction a launched RV wants its nose (C3): toward the predicted intercept point while its motor has
-        delta-v left (target at constant velocity), else toward the target; None when the target does not exist."""
-        if tg < 0 or not self.active[tg]:
+        delta-v left (target at constant velocity), else toward the target; None when the target is not known at
+        t (RV-2: its state ts supplied)."""
+        if not ok:
             return None
-        dr, dv = self.x[tg, :3] - self.x[i, :3], self.x[tg, 3:] - self.x[i, 3:]
+        dr, dv = ts[:3] - self.x[i, :3], ts[3:] - self.x[i, 3:]
         left = max(0.0, self.rv_t_end[i] - max(t, self.rv_t_ign[i]))
         vk = 1e-3 * self.rv_g[i] * left                  # the motor's delta-v left, km/s
         a, b, c = dv @ dv - vk * vk, 2.0 * (dr @ dv), dr @ dr
@@ -979,10 +1049,11 @@ class LiveSim:
         nd = float(np.linalg.norm(d))
         return d / nd if nd > 0.0 else None
 
-    def _rv_command(self, i: int, tg: int) -> Tuple[np.ndarray, np.ndarray]:
-        """(PN command a_c in m/s2, unit line of sight) of a guided launched RV toward its target (sim.pn_n)."""
-        los = self.x[tg, :3] - self.x[i, :3]
-        vrel = self.x[tg, 3:] - self.x[i, 3:]
+    def _rv_command(self, i: int, ts: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        """(PN command a_c in m/s2, unit line of sight) of a guided launched RV toward its target's state ts
+        (RV-2: supplied, or a copy of the truth row's) at the sub-step's start (sim.pn_n)."""
+        los = ts[:3] - self.x[i, :3]
+        vrel = ts[3:] - self.x[i, 3:]
         rn2 = float(los @ los)
         rn = math.sqrt(rn2)
         omega = np.cross(los, vrel) / rn2
@@ -1013,7 +1084,8 @@ class LiveSim:
         w_cap = math.radians(k.slew_rate_dps)
         if fast.USE_NUMBA and self.rv_compiled:          # RTT-1a (user, 14 December 2026): every RV in one compiled
             rows = np.ascontiguousarray(kr[live])         # call, the same results to rounding; on all the cores from
-            args = (float(t), float(h), rows, np.ascontiguousarray(self.rv_tgt[live]),   # PARALLEL_MIN_ROWS RVs
+            tgs, tok = self._tgt_states(kr[live], t)      # PARALLEL_MIN_ROWS RVs (RV-2: their targets' states at t)
+            args = (float(t), float(h), rows, np.ascontiguousarray(tgs), np.ascontiguousarray(tok),
                     self.x, self.active, self.pn_on, self.pn_done, self.t_pn, self.pn_n, self.rv_t_ign,
                     self.rv_t_end, self.rv_g, self.rv_dacs, self.rv_m, self.rv_w, self.rv_dir, self.rv_acc,
                     self.rv_on, self.rv_t_po, float(d_m), float(k.dacs_in_burn_mps), float(k.dacs_dv_mps),
@@ -1026,14 +1098,15 @@ class LiveSim:
             if started:
                 self._glue = None
             return
-        for i, tg in zip(kr[live].tolist(), self.rv_tgt[live].tolist()):
+        tgs, tok = self._tgt_states(kr[live], t)
+        for i, ts, ok in zip(kr[live].tolist(), tgs, tok.tolist()):
             burning = self.rv_t_ign[i] - 1e-9 <= t < self.rv_t_end[i] - 1e-9
             g_m = float(self.rv_g[i])                    # its own motor acceleration (dispersion step 4)
-            guided = bool(self.pn_on[i]) and tg >= 0 and self.active[tg]
+            guided = bool(self.pn_on[i]) and ok
             want = None                                   # the lateral acceleration wanted (m/s2), the DACS allowed
             dacs_left = 0.0
             if guided:
-                a_c, u_los = self._rv_command(i, tg)
+                a_c, u_los = self._rv_command(i, ts)
                 am = float(np.linalg.norm(a_c))
                 if burning:
                     dacs_left = max(0.0, k.dacs_in_burn_mps - self.rv_dacs[i])
@@ -1054,7 +1127,7 @@ class LiveSim:
                     res, u = a_c, u_los
                 want = res
             else:
-                u = self._rv_wanted(i, tg, t)
+                u = self._rv_wanted(i, ts, ok, t)
             m = self.rv_m[i]
             z0 = m[:, 2].copy()
             goal = _nose_goal(m, u)                       # (no target: the attitude held)
@@ -1080,7 +1153,7 @@ class LiveSim:
             if (not guided and u is not None and math.isnan(self.rv_t_po[i]) and err < att.REACHED_TOL_DEG
                     and burning):
                 self.rv_t_po[i] = t + h                  # (point C2) the pitch-over ends, under thrust: PN from now
-                if tg >= 0 and self.active[tg] and not self.pn_done[i]:
+                if ok and not self.pn_done[i]:
                     self.pn_on[i], self.t_pn[i] = True, t + h
                     self._glue = None
 
@@ -1231,6 +1304,27 @@ class LiveSim:
             lim = self.a_max[rows_act[on]]
             cmd *= np.where(nm > lim, lim / np.maximum(nm, 1e-300), 1.0)[:, None]
             a[on] += cmd
+        onx = np.flatnonzero(self.pn_on[rows_act] & self.rv_ext[rows_act])
+        if len(onx):                                  # RV-2: the supplied-target rows (never an index into r / v)
+            tsx, okx = self._tgt_states(rows_act[onx], t0)
+            onx, tsx = onx[okx], tsx[okx]
+            if len(onx):
+                if fast.USE_NUMBA:
+                    fast.pn_command_x(a, np.ascontiguousarray(r), np.ascontiguousarray(v), onx,
+                                      np.ascontiguousarray(tsx), self.pn_n[rows_act[onx]],
+                                      self.a_max[rows_act[onx]])
+                else:
+                    los = tsx[:, :3] - r[onx]                       # object -> target (as pn_command_x)
+                    vrel = tsx[:, 3:] - v[onx]
+                    rn2 = np.einsum("ij,ij->i", los, los)
+                    rn = np.sqrt(rn2)
+                    omega = np.cross(los, vrel) / rn2[:, None]
+                    vc = -np.einsum("ij,ij->i", los, vrel) / rn
+                    cmd = self.pn_n[rows_act[onx]][:, None] * vc[:, None] * np.cross(omega, los / rn[:, None])
+                    nm = np.linalg.norm(cmd, axis=1)
+                    lim = self.a_max[rows_act[onx]]
+                    cmd *= np.where(nm > lim, lim / np.maximum(nm, 1e-300), 1.0)[:, None]
+                    a[onx] += cmd
         return np.concatenate([v, a], axis=1)
 
     def _rk4(self, t0: float, h: float) -> None:
@@ -1292,7 +1386,12 @@ class LiveSim:
         glue = self._glue
         if glue is None or glue[0] != key:
             glue = self._glue = (key,) + self._rk4_rows_glue(act)
-        _key, rows_act, on, tg, gain, lim, a_sing, par = glue
+        _key, rows_act, on, tg, gain, lim, onx, gainx, limx, a_sing, par = glue
+        tsx = _NO_TGS                                   # (RV-2: the supplied targets' states at t0, filtered per call)
+        if len(onx):
+            tsx_all, okx = self._tgt_states(rows_act[onx], t0)
+            onx, gainx, limx = onx[okx], gainx[okx], limx[okx]
+            tsx = np.ascontiguousarray(tsx_all[okx])
         if self.sing:                                 # (Singer: new accelerations at each step)
             a_sing = np.ascontiguousarray(self.a_sing[act])
         if third is not None:
@@ -1302,7 +1401,8 @@ class LiveSim:
         b = self.body
         has_extra = extra is not None
         args = (self.x, rows_act, float(h), tpos3, tmu, b.mu, float(b.j2), b.r_eq_km, b.pole, a_sing, on, tg, gain,
-                lim, par, extra if has_extra else _NO_EXTRA, has_extra)
+                lim, np.ascontiguousarray(onx), tsx, np.ascontiguousarray(gainx), np.ascontiguousarray(limx), par,
+                extra if has_extra else _NO_EXTRA, has_extra)
         if par:
             with fast.PAR_LOCK:
                 fast.rk4_step(*args)
@@ -1311,54 +1411,63 @@ class LiveSim:
 
     def _rk4_rows_glue(self, act: np.ndarray) -> tuple:
         """The rows' arguments of fast.rk4_step for the active rows act: (active rows, guided ones among them and
-        their targets' places in it, their gains and acceleration bounds, the Singer accelerations, parallel)."""
+        their targets' places in it, their gains and acceleration bounds, the guided ones toward a supplied target
+        (RV-2: their states per call), the Singer accelerations, parallel)."""
         rows_act = np.flatnonzero(act)
         on = np.flatnonzero(self.pn_on[rows_act])
+        onx = on[self.rv_ext[rows_act[on]]]           # RV-2: a supplied target is never a place in the active rows
         if len(on):
             where = np.full(self.n, -1)
             where[rows_act] = np.arange(len(rows_act))
             tg = where[self.pn_tgt[rows_act[on]]]
-            on, tg = on[tg >= 0], tg[tg >= 0]
+            keep = ~self.rv_ext[rows_act[on]]
+            on, tg = on[keep][tg[keep] >= 0], tg[keep][tg[keep] >= 0]
         else:
             tg = on
         return (rows_act, on.astype(np.int64), tg.astype(np.int64), np.ascontiguousarray(self.pn_n[rows_act[on]]),
-                np.ascontiguousarray(self.a_max[rows_act[on]]), np.ascontiguousarray(self.a_sing[act]),
-                len(rows_act) >= PARALLEL_MIN_ROWS)
+                np.ascontiguousarray(self.a_max[rows_act[on]]), onx.astype(np.int64),
+                np.ascontiguousarray(self.pn_n[rows_act[onx]]), np.ascontiguousarray(self.a_max[rows_act[onx]]),
+                np.ascontiguousarray(self.a_sing[act]), len(rows_act) >= PARALLEL_MIN_ROWS)
 
-    def _pn_update(self, t: float, prev: np.ndarray) -> None:
+    def _pn_update(self, t: float, prev: np.ndarray, t0: Optional[float] = None) -> None:
         """Start PN (time or range), end it when the range opens; miss = closest approach of the step (linear); all
-        the guided rows at once."""
+        the guided rows at once. t: the step's end, its start's states in prev; t0: the step's start (RV-2: the
+        supplied targets' states asked of the supplier at t0 and t; defaults to t: both the same)."""
         pn_rows, x, active = self.pn_rows, self.x, self.active
         if not len(pn_rows):
             return
+        tgs, tok = self._tgt_states(pn_rows, t)
         if fast.USE_NUMBA:                            # compiled, the selection too (P3): the same steps row by row
-            fast.pn_update_all(x, prev, pn_rows, self.pn_tgt, active, t, self.pn_t, self.pn_r0, self.pn_on,
+            tgp, _ = self._tgt_states(pn_rows, t if t0 is None else t0, x=prev)
+            fast.pn_update_all(x, prev, pn_rows, np.ascontiguousarray(tgs), np.ascontiguousarray(tgp),
+                               np.ascontiguousarray(tok), active, t, self.pn_t, self.pn_r0, self.pn_on,
                                self.pn_done, self.t_pn, self.miss)
             return
-        sel = pn_rows[active[pn_rows] & ~self.pn_done[pn_rows] & active[self.pn_tgt[pn_rows]]]   # (the target exists)
+        sel = pn_rows[active[pn_rows] & ~self.pn_done[pn_rows] & tok]     # (the target known at t)
         if not len(sel):
             return
-        was_on = self.pn_on[sel]
         k_t = np.searchsorted(pn_rows, sel)
-        tg = self.pn_tgt[sel]
-        los = x[tg, :3] - x[sel, :3]
+        ts = tgs[k_t]
+        tp = self._tgt_states(sel, t if t0 is None else t0, x=prev)[0]
+        was_on = self.pn_on[sel]
+        los = ts[:, :3] - x[sel, :3]
         off = sel[~was_on]
         if len(off):                                  # not guided yet: start at its time or within its range
-            ko = k_t[~was_on]
             rng_km = np.sqrt(np.einsum("ij,ij->i", los[~was_on], los[~was_on]))
-            start = np.where(np.isfinite(self.pn_t[ko]), t >= self.pn_t[ko] - 1e-9, rng_km <= self.pn_r0[ko])
+            start = np.where(np.isfinite(self.pn_t[k_t[~was_on]]), t >= self.pn_t[k_t[~was_on]] - 1e-9,
+                             rng_km <= self.pn_r0[k_t[~was_on]])
             self.pn_on[off[start]] = True
             self.t_pn[off[start]] = t
         g = sel[was_on]
         if len(g):                                    # guided: the step's closest approach, the end when it opens
-            d0 = prev[self.pn_tgt[g], :3] - prev[g, :3]
+            d0 = tp[was_on][:, :3] - prev[g, :3]
             d1 = los[was_on]
             dd = d1 - d0
             u = np.clip(-np.einsum("ij,ij->i", d0, dd) / np.maximum(np.einsum("ij,ij->i", dd, dd), 1e-300), 0.0, 1.0)
             c = d0 + u[:, None] * dd
             closest = np.sqrt(np.einsum("ij,ij->i", c, c))
             self.miss[g] = np.where(np.isfinite(self.miss[g]), np.minimum(self.miss[g], closest), closest)
-            opens = np.einsum("ij,ij->i", d1, x[self.pn_tgt[g], 3:] - x[g, 3:]) > 0.0   # range rate > 0: it opens
+            opens = np.einsum("ij,ij->i", d1, ts[was_on][:, 3:] - x[g, 3:]) > 0.0   # range rate > 0: it opens
             self.pn_on[g[opens]] = False
             self.pn_done[g[opens]] = True
 
@@ -1419,7 +1528,7 @@ class LiveSim:
     # ------------------------------------------------------------------ checkpoints (L2)
     _STATE = ("x", "active", "spawned", "t_appear", "t_impact", "t_pn", "miss", "pn_on", "pn_done", "a_sing",
               "rv_block", "rv_cell", "rv_nose", "rv_m", "rv_w", "rv_dir", "rv_t_po", "rv_acc", "rv_on",
-              "rv_dacs")
+              "rv_dacs", "rv_t_sd")
     _FLEET = ("M", "W", "phi", "err", "has", "reached", "lost", "flags")
 
     def checkpoint(self) -> dict:
@@ -1558,6 +1667,7 @@ class LiveSim:
             if self._rv_turning(t) and t_end > t + kl.RV.turn_step_s + 1e-9:
                 t_end, cut = t + kl.RV.turn_step_s, True   # C3: an RV under thrust turning: finer sub-steps
             if t_end > t + 1e-12:
+                self._rv_selfdestructs(t)              # (RV-4: a lost track's RV, its deadline come)
                 self._rv_control(t, t_end - t)
                 self._rk4(t, t_end - t)
             t = t_end
@@ -1584,7 +1694,7 @@ class LiveSim:
             f = math.exp(-(t1 - t0) / tau)
             self.a_sing[i] = f * self.a_sing[i] + s * math.sqrt(1.0 - f * f) * self.rngs[i].standard_normal(3)
         ship_lost = self._impacts(t1)
-        self._pn_update(t1, prev)
+        self._pn_update(t1, prev, t0)
         if ship_lost or (k + 1) % self.n_log_every == 0 or k == self.n_steps - 1:
             self._record(self.j_log, t1)
             self.j_log += 1
@@ -1640,11 +1750,14 @@ class LiveSim:
             owner, la, _j = w.launch
             gone = self.spawned[i] and not math.isfinite(self.rv_nose[i, 0])    # the launcher was gone: no launch
             launched = bool(self.spawned[i]) and not gone
-            now = min(self.t, float(self.t_impact[i])) if math.isfinite(self.t_impact[i]) else self.t
+            now = self.t
+            for cap in (self.t_impact[i], self.rv_t_sd[i]):          # (RV-4: an RV's life caps at its self-destruct)
+                if math.isfinite(float(cap)):
+                    now = min(now, float(cap))
             burn = max(0.0, min(now, self.rv_t_end[i]) - self.rv_t_ign[i]) if launched else 0.0
             dacs = float(self.rv_dacs[i])
             out[w.id] = {
-                "launcher": owner, "target": la["target"],
+                "launcher": owner, "target": scn.target_ref(la)[1],
                 "block": int(self.rv_block[i]) if self.rv_block[i] else None,
                 "cell": int(self.rv_cell[i]) if self.rv_cell[i] >= 0 else None,
                 "launched": launched,
@@ -1655,7 +1768,8 @@ class LiveSim:
                 "motor_dv_used_mps": float(self.rv_g[i]) * burn,
                 "dacs_dv_used_mps": dacs,
                 "dacs_budget_empty": dacs >= k.dacs_dv_mps - 1e-6,
-                "miss_distance_m": 1e3 * float(self.miss[i]) if math.isfinite(self.miss[i]) else None}
+                "miss_distance_m": 1e3 * float(self.miss[i]) if math.isfinite(self.miss[i]) else None,
+                "self_destruct_time_s": when(self.rv_t_sd[i], now)}
         return out
 
 

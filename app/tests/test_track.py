@@ -1058,6 +1058,189 @@ def test_datalink_messages_played_equal_headless(plan_s2, tmp_path):
     assert not sdl.receives(sc, "S/RV#0") and not sdl.receives(sc, "ship") and not sdl.receives(sc, "B")
 
 
+def test_rv_feed_messages_played_equal_headless(plan_s2, tmp_path):
+    """RV-0.1/RV-3 (user, 17 December 2026): the tracker publishes an engaged track's state (the D4 extrapolation,
+    _state_msg shared with the data link's) at each 1 s CMS cycle, the same messages played (0.05 s steps) and
+    headless (1 s) in both engines; nothing while no track is engaged; the track's loss a "drop" (RV-4); the
+    journal (version 19) reads them back."""
+    from radar.loop import engine as le
+    from radar.loop import journal as lj
+    mission, res = plan_s2
+    f, p = _engines(res, mission, tmp_path, _fixed, until_s=30.0)
+    while f.t < 10.0 - 1e-9:                     # (the track opens; then the engaged set is pushed, as the sim does)
+        f.advance(le.PLAY_STEP_S)
+    tid = next(iter(f.cm.tm.tracks))
+    f2, p2 = _engines(res, mission, tmp_path, _fixed, until_s=30.0)
+    f2.run_to(10.0, 1.0)
+    p2.run_to(10.0, 1.0)
+    for eng in (f, f2, p2):
+        eng.cm.tm.set_rv_engaged({tid})
+    played = []
+    while f.t < 80.0 - 1e-9:
+        played += f.advance(le.PLAY_STEP_S).rv_link
+    assert f2.run_to(80.0, 1.0).rv_link == played == p2.run_to(80.0, 1.0).rv_link
+    states = [m for m in played if m["kind"] == "state"]
+    drops = [m for m in played if m["kind"] == "drop"]
+    assert states and all(m["track"] == tid for m in played)
+    assert len(drops) == 1 and drops[0]["track"] == tid and drops[0]["merged_into"] == -1   # (RV-4: lost, no echo)
+    ts = [m["t_s"] for m in played]
+    assert ts == sorted(ts) and all(abs(m["t_s"] - round(m["t_s"])) < 1e-9 for m in states)
+    assert all(abs(m["t_est_s"] - m["t_s"]) < 1e-9 for m in states)
+    u, r, _vr = _fixed(states[-1]["t_est_s"])
+    assert np.linalg.norm(np.asarray(states[-1]["r_km"]) - r * u) < 5.0
+    f3, _q = _engines(res, mission, tmp_path, _fixed, until_s=30.0)
+    assert f3.run_to(20.0, 1.0).rv_link == []            # (nothing while no track is engaged)
+    jp = str(tmp_path / "rv.radar.npz")
+    lj.write(jp, {}, [], [], rv_link=played)
+    back = lj.read(jp)["rv_link"]
+    assert back[:len(states)] == states and len(back) == len(played)
+    assert back[-1]["kind"] == "drop" and back[-1]["merged_into"] == -1 and back[-1]["t_s"] == drops[0]["t_s"]
+
+
+def test_rv_picture_freshness_and_extrapolation():
+    """RV-3: RvPicture gives the truth the latest feed message sent by t - sim.stream.lead_s (the truth's lead over
+    the radar), extrapolated to the radar's instant t - lead_s at constant velocity (the tracker's state prediction
+    model, radar/loop/track.py _predict); nothing before the first message; reset empties it."""
+    from infra.params import P
+    from sim.rv_link import RvPicture
+    lead = float(P.get("sim.stream.lead_s"))
+    pic = RvPicture()
+    assert pic.state(7, 100.0) is None
+    pic.push([{"t_s": 10.0, "track": 7, "kind": "state", "t_est_s": 10.0,
+               "r_km": [1000.0, 0.0, 0.0], "v_kms": [-1.0, 0.5, 0.0]}])
+    assert pic.state(7, 10.0 + lead - 0.5) is None                 # (not yet sent at t - lead)
+    r, v = pic.state(7, 10.0 + lead)
+    assert np.allclose(r, [1000.0, 0.0, 0.0], atol=1e-12) and np.allclose(v, [-1.0, 0.5, 0.0])
+    r, _v = pic.state(7, 10.0 + lead + 5.0)                        # (extrapolated 5 s past t - lead, at constant velocity)
+    assert np.allclose(r, [1000.0 - 5.0, 2.5, 0.0], atol=1e-9)
+    pic.push([{"t_s": 20.0, "track": 7, "kind": "state", "t_est_s": 20.0,
+               "r_km": [990.0, 5.0, 0.0], "v_kms": [-1.0, 0.5, 0.0]}])
+    r, _v = pic.state(7, 20.0 + lead)
+    assert np.allclose(r, [990.0, 5.0, 0.0], atol=1e-12)
+    pic.reset()
+    assert pic.state(7, 100.0) is None
+
+
+def test_rv_engaged_own_rvs_in_flight():
+    """RV-3: the engaged tracks are the targets of the ownship's RVs in flight only: launched, their PN run not
+    over, not impacted, a launch of source "track"; a truth target needs no feed, an enemy ship's RV none (D6)."""
+    import types
+    from sim.rv_link import RvSource
+    nan = float("nan")
+    truth = types.SimpleNamespace(
+        ids=["ship", "K1", "ship/RV#0", "ship/RV#1", "S1/RV#0"],
+        t_impact_s=np.array([nan, nan, nan, nan, nan]),
+        rv={"ship/RV#0": {"launcher": "ship", "target": 7, "launched": True, "miss_distance_m": None},
+            "ship/RV#1": {"launcher": "ship", "target": "K1", "launched": True, "miss_distance_m": None},
+            "S1/RV#0": {"launcher": "S1", "target": 9, "launched": True, "miss_distance_m": None}})
+    src = RvSource(lambda: truth)
+    assert src.engaged(30.0) == {7}
+    truth.rv["ship/RV#0"]["launched"] = False
+    assert src.engaged(4.0) == set()
+    truth.rv["ship/RV#0"]["launched"] = True
+    truth.rv["ship/RV#0"]["miss_distance_m"] = 12.5                # (its PN run is over: ballistic)
+    assert src.engaged(30.0) == set()
+    truth.rv["ship/RV#0"]["miss_distance_m"] = None
+    truth.t_impact_s[2] = 20.0                                     # (impacted at 20 s)
+    assert src.engaged(30.0) == set() and src.engaged(15.0) == {7}
+
+
+def test_rv_picture_merge_alias_lost_and_reacquisition():
+    """RV-4: a "drop" with merged_into redirects the track to the kept number (M4, the alias chains followed); a
+    "drop" with merged_into -1 arms the self-destruction: the last state goes on being extrapolated (RV-0.3) and
+    lost_deadline is the drop + the lead + rv.lost_selfdestruct_s (the truth's clock); a "state" newer than the
+    drop (D10: a reacquisition takes the number back) cancels it; reset empties all of it."""
+    from infra.params import P
+    from sim import rv_link as rvl
+    lead = float(P.get("sim.stream.lead_s"))
+    pic = rvl.RvPicture()
+    pic.push([{"t_s": 10.0, "track": 7, "kind": "state", "t_est_s": 10.0, "r_km": [100.0, 0.0, 0.0],
+               "v_kms": [-1.0, 0.0, 0.0]},
+              {"t_s": 12.0, "track": 3, "kind": "state", "t_est_s": 12.0, "r_km": [50.0, 0.0, 0.0],
+               "v_kms": [0.0, 1.0, 0.0]}])
+    pic.push([{"t_s": 20.0, "track": 7, "kind": "drop", "merged_into": 3}])
+    r, v = pic.state(7, 12.0 + lead + 2.0)                         # a merge: answered by the kept track's state
+    assert np.allclose(r, [50.0, 2.0, 0.0]) and np.allclose(v, [0.0, 1.0, 0.0])
+    assert pic.lost_deadline(7) is None                            # a merge is not a loss
+    pic.push([{"t_s": 25.0, "track": 3, "kind": "drop", "merged_into": 9},
+              {"t_s": 26.0, "track": 9, "kind": "state", "t_est_s": 26.0, "r_km": [20.0, 0.0, 0.0],
+               "v_kms": [0.0, 0.0, 1.0]}])
+    r, _v = pic.state(7, 26.0 + lead)                              # the chain followed (7 -> 3 -> 9)
+    assert np.allclose(r, [20.0, 0.0, 0.0])
+    pic.push([{"t_s": 40.0, "track": 9, "kind": "drop", "merged_into": -1}])
+    assert pic.lost_deadline(7) == 40.0 + lead + rvl.LOST_SELFDESTRUCT_S    # the loss reaches through the chain
+    r, _v = pic.state(7, 40.0 + lead + 10.0)                       # the window: the last state extrapolated on
+    assert r is not None and np.allclose(r, [20.0, 0.0, 24.0])
+    pic.push([{"t_s": 50.0, "track": 9, "kind": "state", "t_est_s": 50.0, "r_km": [10.0, 0.0, 0.0],
+               "v_kms": [0.0, 0.0, 1.0]}])
+    assert pic.lost_deadline(7) is None                            # (D10: the number taken back)
+    r, _v = pic.state(7, 50.0 + lead)
+    assert np.allclose(r, [10.0, 0.0, 0.0])
+    pic.reset()
+    assert pic.lost_deadline(7) is None and pic.state(7, 100.0) is None
+
+
+def test_rv_source_merge_selfdestruct_and_engaged():
+    """RV-4: RvSource.engaged resolves a merged target to the kept track's number (the radar must publish it) and
+    leaves out a self-destructed RV; RvSource.lost answers the RV's self-destruct instant (None while the target
+    is live, merged, or re-acquired)."""
+    import types
+    from sim import rv_link as rvl
+    nan = float("nan")
+    truth = types.SimpleNamespace(
+        ids=["ship", "K1", "ship/RV#0"],
+        t_impact_s=np.array([nan, nan, nan]),
+        rv={"ship/RV#0": {"launcher": "ship", "target": 7, "launched": True, "miss_distance_m": None,
+                          "self_destruct_time_s": None}})
+    src = rvl.RvSource(lambda: truth)
+    src.push([{"t_s": 10.0, "track": 7, "kind": "state", "t_est_s": 10.0, "r_km": [1e3, 0.0, 0.0],
+               "v_kms": [-1.0, 0.0, 0.0]}])
+    assert src.engaged(30.0) == {7} and src.lost("ship/RV#0") is None
+    src.push([{"t_s": 20.0, "track": 7, "kind": "drop", "merged_into": 3}])
+    assert src.engaged(30.0) == {3}                                # the kept number fed
+    assert src.lost("ship/RV#0") is None                           # a merge is not a loss
+    src.push([{"t_s": 30.0, "track": 3, "kind": "drop", "merged_into": -1}])
+    assert src.lost("ship/RV#0") == 30.0 + rvl.LEAD_S + rvl.LOST_SELFDESTRUCT_S
+    truth.rv["ship/RV#0"]["self_destruct_time_s"] = 101.0
+    assert src.engaged(120.0) == set()                             # gone: no feed any more
+
+
+def test_rv_feed_drop_on_track_end(plan_s2, tmp_path):
+    """RV-4: an engaged track's end is published once on the radar -> RV feed as a "drop" (merged_into the kept
+    track at a merge, else -1), whatever DATALINK UP (the feed is the ship's own); the journal (version 19) reads
+    the drops back."""
+    from radar.loop import engine as le
+    from radar.loop import journal as lj
+    mission, res = plan_s2
+    f, p = _engines(res, mission, tmp_path, _fixed, until_s=30.0)
+    while f.t < 10.0 - 1e-9:
+        f.advance(le.PLAY_STEP_S)
+    p.run_to(10.0, 1.0)
+    for tm, kept in ((f.cm.tm, 9), (p.cm.tm, -1)):
+        tid = next(iter(tm.tracks))
+        tm.set_rv_engaged({tid})
+        tm.link_up = False                                         # (the datalink's drop stays off with it)
+        tr = tm.tracks[tid]
+        if kept >= 0:
+            tm._end(tr, 40.0, "dropped", "merged into T9", merged_into=kept)
+        else:
+            tm._end(tr, 40.0, "lost", "no associated detection")
+        assert [m for m in tm.drain_rv() if m["kind"] == "drop"] == \
+               [{"t_s": 40.0, "track": tid, "kind": "drop", "merged_into": kept}]
+        assert not [m for m in tm.link if m["kind"] == "drop"]     # (DATALINK UP off: the datalink's none)
+    msgs = [{"t_s": 11.0, "track": 0, "kind": "state", "t_est_s": 11.0, "frame": "ship",
+             "r_km": [1.0, 2.0, 3.0], "v_kms": [0.1, 0.2, 0.3], "sigma_r_km": 0.1, "sigma_deg": 0.2,
+             "sigma_v_kms": 0.3, "identity": "pending", "cls": ""},
+            {"t_s": 40.0, "track": 0, "kind": "drop", "merged_into": 9}]
+    jp = str(tmp_path / "rv19.radar.npz")
+    lj.write(jp, {}, [], [], rv_link=msgs)
+    back = lj.read(jp)["rv_link"]
+    assert back[0] == msgs[0] and len(back) == 2
+    assert back[1]["kind"] == "drop" and back[1]["merged_into"] == 9 and back[1]["t_s"] == 40.0
+    assert math.isnan(back[1]["t_est_s"]) and back[1]["frame"] == ""
+    assert all(math.isnan(a) for a in back[1]["r_km"])
+
+
 def test_uplink_friendly_positions_reach_the_ship():
     """Uplink (user, 16 December 2026, U1-U9): each friendly object sends its own position to the ship at every
     multiple of datalink.uplink_period_s (a link number, never a truth id; the ship and a hostile never send); the

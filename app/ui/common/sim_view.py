@@ -1615,8 +1615,8 @@ class SimView(QWidget):
     manoeuvre_picked = pyqtSignal(str, str, int)
     live_line_picked = pyqtSignal(str)            # U6 (Player): an ownship manoeuvre's mark clicked, its line's key
     launch_requested = pyqtSignal(str)            # DW-4 L1 (Player): "Launch RV at <object>" chosen, the object's id
-    launch_track_requested = pyqtSignal(list)     # (user, 16 December 2026) "Launch at <track>" chosen, the tracks'
-                                                  # shown names (the launch window opened, not functional: UI only)
+    launch_track_requested = pyqtSignal(list)     # (RV-5) "Launch RV at T0xx" chosen in TAC DISP / RADAR DATA, the
+                                                  # tracks' numbers (the launch window opened on the first)
     _lines_ready = pyqtSignal(object)             # a volume's lines' sources made in the background (_vol_lines)
     _vol_ready = pyqtSignal(object)               # a rebuild's meshes made in the background (_vol_background)
 
@@ -7063,7 +7063,7 @@ class SimView(QWidget):
         """A right click (not a drag) on a unit other than the one selected: its menu (a body must be selected). TAC
         DISP (MANUAL-ID, MANUAL-CHAR, user 14 December 2026): on a track, its manual classification and
         characterisation menu."""
-        if self.truth is not None and self._tactical():
+        if self.truth is not None and self._radar_shows_tracks():   # (RV-5: TAC DISP and RADAR DATA)
             key = self._pick(x, y)
             if key is not None and key.startswith(TRACK_SEL) and key[len(TRACK_SEL):].isdigit():
                 many = selected_tracks(self.selected)
@@ -7088,15 +7088,24 @@ class SimView(QWidget):
         from ui.common.launch_dialog import launch_targets
         return launch_targets(self.sc)
 
+    def live_track_ids(self) -> List[int]:
+        """(RV-5) The live radar tracks' numbers (the launch dialog's radar group)."""
+        return sorted(int(k[len(TRACK_SEL):]) for k in getattr(self, "_track_rows", {}))
+
     def _classify_menu(self, tid: int) -> None:
         """MANUAL-ID (user, 14 December 2026): the operator classifies a track by hand (cms.MANUAL_IDENTITIES), or
         removes its manual classification (the CMS's identity back); MANUAL-CHAR (user, 14 December 2026): the
         "Characterisation" submenu beside it, the class by hand (cms.manual_classes()) or its removal (the CMS's
-        probabilities back); the engine applies either at its instant (operator_menu_entries)."""
+        probabilities back); the engine applies either at its instant (operator_menu_entries). RV-5 (KVL-2): the
+        "Launch RV at T0xx" entry on top, greyed while launches are not offered or no round is left; it opens the
+        launch window on this track (a live launch at the track's reference)."""
         row = getattr(self, "_track_rows", {}).get(f"{TRACK_SEL}{tid}") or {}
         menu = QMenu(self)
         menu.addSection(track_name(tid))
-        fire = menu.addAction(f"Launch at {track_name(tid)}")   # (user, 16 December 2026: the window, no logic yet)
+        fire = menu.addAction(f"Launch RV at {track_name(tid)}")     # (RV-5: functional, the track's number sent)
+        from ui.common.launch_dialog import rounds_left
+        left = rounds_left(self.sc)
+        fire.setEnabled(bool(self.launch_offered) and (left is None or left > 0))
         menu.addSeparator()
         acts = {}
         for title, entries in operator_menu_entries(row).items():
@@ -7114,7 +7123,7 @@ class SimView(QWidget):
                 menu.addSeparator()
         got = menu.exec_(QCursor.pos())
         if got is not None and got is fire:
-            self.launch_track_requested.emit([track_name(tid)])
+            self.launch_track_requested.emit([tid])
         elif got in acts:
             title, value = acts[got]
             if title == AT_ENTRIES:
@@ -7126,11 +7135,11 @@ class SimView(QWidget):
 
     def _classify_menu_many(self, tids: List[int]) -> None:
         """Box selection (user, 15 December 2026, B6): the track menu applied to every selected track, its title the
-        number of tracks; a choice sent to each track's engine as the single menu does."""
+        number of tracks; a choice sent to each track's engine as the single menu does. (RV-5: no launch entry: a
+        launch has one target, the single track's menu launches.)"""
         rows = [getattr(self, "_track_rows", {}).get(f"{TRACK_SEL}{t}") or {} for t in tids]
         menu = QMenu(self)
         menu.addSection(f"{len(tids)} TRACKS")
-        fire = menu.addAction(f"Launch at {len(tids)} tracks")  # (user, 16 December 2026: the window, no logic yet)
         menu.addSeparator()
         acts = {}
         for title, entries in operator_menu_entries_many(rows).items():
@@ -7147,9 +7156,7 @@ class SimView(QWidget):
             if title == AT_ENTRIES:
                 menu.addSeparator()
         got = menu.exec_(QCursor.pos())
-        if got is not None and got is fire:
-            self.launch_track_requested.emit([track_name(t) for t in tids])
-        elif got in acts:
+        if got in acts:
             title, value = acts[got]
             for tid in tids:
                 if title == AT_ENTRIES:

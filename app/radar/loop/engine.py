@@ -56,6 +56,7 @@ class Step:
     track_events: List[dict] = field(default_factory=list)          # gap F: opened / lost / dropped / level / mode
     track_hits: List[dict] = field(default_factory=list)            # the Ku updates' measures (display Ku plots)
     datalink: List[dict] = field(default_factory=list)              # the data link's messages (radar/loop/datalink.py)
+    rv_link: List[dict] = field(default_factory=list)               # RV-3: the radar -> RV guidance feed's messages
 
 
 class Engine:
@@ -199,6 +200,7 @@ class Engine:
         st.tracks, st.track_events = self.cm.tm.snapshot(t1), self.cm.tm.drain()
         st.track_hits = self.cm.tm.drain_hits()
         st.datalink = self.cm.tm.drain_link()
+        st.rv_link = self.cm.tm.drain_rv()
         self.t = t1
         return st
 
@@ -241,6 +243,7 @@ class Engine:
             total.track_events.extend(st.track_events)
             total.track_hits.extend(st.track_hits)
             total.datalink.extend(st.datalink)
+            total.rv_link.extend(st.rv_link)
             total.tracks = st.tracks
             total.t1_s = st.t1_s
             if progress_cb is not None:

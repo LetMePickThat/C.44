@@ -805,6 +805,9 @@ hostile = { value = 1.0, unit = "-", status = "D", source = "6.4-DI threat model
 
 [datalink]          # the ship's notional data link (radar/loop/datalink.py, D1-D10 accepted by the user on 16 Dec 2026): every live track sent to every friendly object, no range / loss / rate limit
 latency_s = { value = 0.0, unit = "s", status = "D", source = "datalink D3 (user, 16 December 2026): a track message sent at t is received at t + this; 0 while no friendly object consumes it (RV-3 decides against the truth's lead sim.stream.lead_s)", date = "2026-12-16" }
+# The radar -> RV guidance feed (RV-0.1 / RV-3, user 17 December 2026): the radar engine publishes the state of every
+# engaged track (a target of one of the ownship's RVs in flight) at every multiple of this period
+rv_period_s = { value = 1.0, unit = "s", status = "V", source = "RV-0.1 (user, 17 December 2026): the periodic dedicated feed radar -> RV; 1 s proposed and accepted (aligned on uplink_period_s, the PN guidance fed well beyond the need for a few RVs)", date = "2026-12-17" }
 # The uplink (friendly objects -> the ship, U1-U9 accepted by the user on 16 Dec 2026): each friendly object sends its own position
 uplink_period_s = { value = 1.0, unit = "s", status = "D", source = "uplink U2 (user, 16 December 2026): a friendly object sends its own state at every multiple of this period (a position is sent periodically, unlike the radar tracks)", date = "2026-12-16" }
 uplink_latency_s = { value = 0.0, unit = "s", status = "D", source = "uplink U3 (user, 16 December 2026): an uplink message sent at t is received at t + this, as datalink.latency_s", date = "2026-12-16" }
@@ -1477,6 +1480,9 @@ sky_reuse_max_s = { value = 300.0, unit = "s", status = "D", source = "lever a (
 scan_step_s = { value = 1.0, unit = "s", status = "D", source = "step of the scan of the scenario for the instants of a new plan (MP-1; the attitude rule checked every second as in the play); user 11 December 2026, decisions 1-7 of the mission plans", date = "2026-12-11" }
 sky_trigger_deg = { value = 2.0, unit = "deg", status = "V", source = "MP-1: a new plan when a body moved this much in the ship frame since the last instant (not while the ship turns, the attitude rule's); the 0.5 deg of decision 1 (tool.light.sky_reuse_deg) fired every 17 s on TEST_MOON_RV_ATTACK and every second in its turn (the ship's own rotation): 2 deg as the attitude rule, confirmed by the user 11 December 2026 (TEST_MOON_RV_ATTACK: 10 instants instead of 33)", date = "2026-12-11" }
 sky_trigger_dist_pct = { value = 2.0, unit = "%", status = "D", source = "MP-1: a new plan when a body's apparent size changed this much since the last instant (decision 1)", date = "2026-12-11" }
+
+[rv]        # the RV's behaviour on its target track's life (RV-0.3, user 17 December 2026); consumed by the truth's RV flight (propagate.py) through the radar -> RV feed (sim/rv_link.py)
+lost_selfdestruct_s = { value = 60.0, unit = "s", status = "V", source = "a lost target track (the datalink 'drop' message) with no reacquisition: the RV keeps guiding on the last estimate extrapolated at constant velocity, then self-destructs this long after the drop (RV-0.3, user 17 December 2026: a ballistic fallback rejected, an immediate self-destruction rejected)", date = "2026-12-17" }
 
 [sim.rv_launch]        # flight of the RVs launched by the ships, Truth only (radar classes unchanged); Documentation/truth/RV_flight_specification.md
 eject_speed_mps = { value = 75.0, unit = "m/s", status = "V", source = "ejection speed out of the cell along its normal, relative to the ship (NISO and enemy ships, C4-C5) (user, 6 Dec 2026)", date = "2026-12-06" }

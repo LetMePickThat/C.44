@@ -17,6 +17,8 @@ compilation, a few seconds).
   quats_of    the quaternions of a set of attitude matrices (the record of the RVs' attitudes)
   multitrack_labels  the groups of objects close on screen (gui/sim_view._multitracks)
   pn_command  the proportional-navigation command of the guided rows (in the acceleration)
+  pn_command_x  the same for a guided row whose target state is supplied (RV-2, source "track": the state at the
+              sub-step's start, held over it)
   rk4_step    one RK4 step of the full computation's active rows in one call (no burn running), the same bits as
               the numpy step of sim/propagate (user 8 November 2026)
   pn_step     the per-step update of the guided rows: start, closest approach, end when the range opens
@@ -542,7 +544,33 @@ def pn_command(a, r, v, on, tg, gain, lim):
 
 
 @_jit
-def rk4_step(x, act, h, tpos3, tmu, mu, j2, r_eq_km, pole, a_sing, on, tg, gain, lim, par, extra, has_extra):
+def pn_command_x(a, r, v, on, tgs, gain, lim):
+    """pn_command for the guided rows whose target state is supplied (RV-2, source "track"): the target's state
+    tgs (m, 6) at the sub-step's start, held over it (the truth targets are integrated within the step by
+    pn_command's index reads; a supplied target's extrapolation between updates is the supplier's, sampled at the
+    start). The same operations in the same order as pn_command."""
+    for q in range(on.shape[0]):
+        i = on[q]
+        ts = tgs[q]
+        lx, ly, lz = ts[0] - r[i, 0], ts[1] - r[i, 1], ts[2] - r[i, 2]          # object -> target
+        wx, wy, wz = ts[3] - v[i, 0], ts[4] - v[i, 1], ts[5] - v[i, 2]
+        rn2 = lx * lx + ly * ly + lz * lz
+        rn = math.sqrt(rn2)
+        ox, oy, oz = (ly * wz - lz * wy) / rn2, (lz * wx - lx * wz) / rn2, (lx * wy - ly * wx) / rn2
+        vc = -(lx * wx + ly * wy + lz * wz) / rn
+        ux, uy, uz = lx / rn, ly / rn, lz / rn
+        k = gain[q] * vc
+        cx, cy, cz = k * (oy * uz - oz * uy), k * (oz * ux - ox * uz), k * (ox * uy - oy * ux)
+        nm = math.sqrt(cx * cx + cy * cy + cz * cz)
+        f = lim[q] / max(nm, 1e-300) if nm > lim[q] else 1.0
+        a[i, 0] += cx * f
+        a[i, 1] += cy * f
+        a[i, 2] += cz * f
+
+
+@_jit
+def rk4_step(x, act, h, tpos3, tmu, mu, j2, r_eq_km, pole, a_sing, on, tg, gain, lim, onx, tgsx, gainx, limx, par,
+             extra, has_extra):
     """One RK4 step h of the active rows act (indices into x, (n, 6), updated in place) in a single call (C3, user
     8 November 2026: the step in numpy cost more than the forces): the same operations in the same order as
     sim/propagate.LiveSim._rk4 and _accel without a burn running (gravity, J2, Singer a_sing (m, 3), the other
@@ -550,7 +578,8 @@ def rk4_step(x, act, h, tpos3, tmu, mu, j2, r_eq_km, pole, a_sing, on, tg, gain,
     indices into act), hence the same result to the bit; par: gravity_par instead of gravity. extra (m, 3), when
     has_extra: an acceleration held over the step (km/s2: the launched RVs' motor and DACS, the inertial burns),
     added after the gravity (RTT-1a task 4, user 15 December 2026: the step with burns compiled, the same results
-    as the numpy step to rounding)."""
+    as the numpy step to rounding). onx / tgsx / gainx / limx (RV-2): the guided rows toward a supplied target
+    state, their states at the step's start held over it (pn_command_x)."""
     m = act.shape[0]
     y = np.empty((m, 6))
     for i in range(m):
@@ -582,6 +611,8 @@ def rk4_step(x, act, h, tpos3, tmu, mu, j2, r_eq_km, pole, a_sing, on, tg, gain,
                     a[i, c] += extra[i, c]
         if on.shape[0]:
             pn_command(a, rr, vv, on, tg, gain, lim)
+        if onx.shape[0]:
+            pn_command_x(a, rr, vv, onx, tgsx, gainx, limx)
         for i in range(m):
             for c in range(3):
                 ks[q, i, c] = vv[i, c]
@@ -593,30 +624,34 @@ def rk4_step(x, act, h, tpos3, tmu, mu, j2, r_eq_km, pole, a_sing, on, tg, gain,
 
 
 @_jit
-def pn_step(x, prev, sel, tg, was_on, t, pn_t, pn_r0, pn_on, pn_done, t_pn, miss):
+def pn_step(x, prev, active, sel, tg, was_on, t, pn_t, pn_r0, pn_on, pn_done, t_pn, miss):
     """The per-step update of the guided rows sel (row indices; tg: their targets' rows, the ship by default;
     was_on: guided before this step; pn_t / pn_r0 their start time or range, NaN when not used): start at the
     time or within the range of the target; when guided, the step's closest approach to it (relative motion
-    linear within it) and the end when the range opens (arrays updated in place)."""
+    linear within it) and the end when the range opens (arrays updated in place). Truth targets only (RV-2: a
+    preview has no supplied target): their states read from x / prev, the known ones only."""
     for q in range(sel.shape[0]):
-        _pn_one(x, prev, sel[q], tg[q], was_on[q], t, pn_t[q], pn_r0[q], pn_on, pn_done, t_pn, miss)
+        s = tg[q]
+        if active[s]:
+            _pn_one(x, prev, sel[q], x[s], prev[s], was_on[q], t, pn_t[q], pn_r0[q], pn_on, pn_done, t_pn, miss)
 
 
 @_jit
-def pn_update_all(x, prev, pn_rows, pn_tgt, active, t, pn_t, pn_r0, pn_on, pn_done, t_pn, miss):
+def pn_update_all(x, prev, pn_rows, tgs, tgp, tok, active, t, pn_t, pn_r0, pn_on, pn_done, t_pn, miss):
     """pn_step on the guided rows pn_rows (pn_t / pn_r0 in their order) that exist, are not done and whose target
-    exists (P3, user 8 November 2026: the selection made here, not in numpy at each step), in the same order."""
+    is known at t (P3, user 8 November 2026: the selection made here, not in numpy at each step; RV-2: their
+    targets' states tgs at t and tgp at the step's start, a truth target's a copy of x / prev, bit-equal), in the
+    same order."""
     for q in range(pn_rows.shape[0]):
         i = pn_rows[q]
-        s = pn_tgt[i]
-        if active[i] and not pn_done[i] and active[s]:
-            _pn_one(x, prev, i, s, pn_on[i], t, pn_t[q], pn_r0[q], pn_on, pn_done, t_pn, miss)
+        if active[i] and not pn_done[i] and tok[q]:
+            _pn_one(x, prev, i, tgs[q], tgp[q], pn_on[i], t, pn_t[q], pn_r0[q], pn_on, pn_done, t_pn, miss)
 
 
 @_jit
-def _pn_one(x, prev, i, s, was_on, t, pt, pr0, pn_on, pn_done, t_pn, miss):
-    """pn_step on the row i toward its target s."""
-    lx, ly, lz = x[s, 0] - x[i, 0], x[s, 1] - x[i, 1], x[s, 2] - x[i, 2]
+def _pn_one(x, prev, i, ts, tp, was_on, t, pt, pr0, pn_on, pn_done, t_pn, miss):
+    """pn_step on the row i toward its target's state ts (at the step's end; tp: at its start)."""
+    lx, ly, lz = ts[0] - x[i, 0], ts[1] - x[i, 1], ts[2] - x[i, 2]
     if not was_on:
         if not math.isnan(pt):
             start = t >= pt - 1e-9
@@ -626,14 +661,14 @@ def _pn_one(x, prev, i, s, was_on, t, pt, pr0, pn_on, pn_done, t_pn, miss):
             pn_on[i] = True
             t_pn[i] = t
         return
-    d0x, d0y, d0z = prev[s, 0] - prev[i, 0], prev[s, 1] - prev[i, 1], prev[s, 2] - prev[i, 2]
+    d0x, d0y, d0z = tp[0] - prev[i, 0], tp[1] - prev[i, 1], tp[2] - prev[i, 2]
     ddx, ddy, ddz = lx - d0x, ly - d0y, lz - d0z
     u = -(d0x * ddx + d0y * ddy + d0z * ddz) / max(ddx * ddx + ddy * ddy + ddz * ddz, 1e-300)
     u = min(max(u, 0.0), 1.0)
     cx, cy, cz = d0x + u * ddx, d0y + u * ddy, d0z + u * ddz
     closest = math.sqrt(cx * cx + cy * cy + cz * cz)
     miss[i] = closest if math.isnan(miss[i]) else min(miss[i], closest)
-    if lx * (x[s, 3] - x[i, 3]) + ly * (x[s, 4] - x[i, 4]) + lz * (x[s, 5] - x[i, 5]) > 0.0:
+    if lx * (ts[3] - x[i, 3]) + ly * (ts[4] - x[i, 4]) + lz * (ts[5] - x[i, 5]) > 0.0:
         pn_on[i] = False
         pn_done[i] = True
 
@@ -658,21 +693,23 @@ def impacts(x, active, radius_km, t, t_impact):
 
 
 @_jit
-def _rv_one(i, tg, t, h, x, active, pn_on, pn_done, t_pn, pn_n, rv_t_ign, rv_t_end, rv_g, rv_dacs, rv_m, rv_w, rv_dir,
-            rv_acc, rv_on, rv_t_po, dacs_m, dacs_in_burn, dacs_dv, a_max, w_cap, reached_tol):
-    """One launched RV i (target tg, -1: none) over the sub-step t -> t + h (rv_control_all); True when its PN
-    started. Writes the RV's own rows only: the RVs are independent within a sub-step."""
+def _rv_one(i, tsg, ok, t, h, x, active, pn_on, pn_done, t_pn, pn_n, rv_t_ign, rv_t_end, rv_g, rv_dacs, rv_m, rv_w,
+            rv_dir, rv_acc, rv_on, rv_t_po, dacs_m, dacs_in_burn, dacs_dv, a_max, w_cap, reached_tol):
+    """One launched RV i (target state tsg at the sub-step start, ok: it exists; RV-2: a truth target's state, a
+    copy of x, or a supplied one) over the sub-step t -> t + h (rv_control_all); True when its PN started. Writes the
+    RV's own rows only: the RVs are independent within a sub-step. The target's state is held over the sub-step, as
+    the truth target's was (x not integrated until the sub-step's end)."""
     burning = rv_t_ign[i] - 1e-9 <= t < rv_t_end[i] - 1e-9
     g_m = rv_g[i]
-    guided = pn_on[i] and tg >= 0 and active[tg]
+    guided = pn_on[i] and ok
     has_want = False
     want = np.zeros(3)
     dacs_left = 0.0
     has_u = False
     u = np.zeros(3)
     if guided:
-        los = x[tg, :3] - x[i, :3]
-        vrel = x[tg, 3:] - x[i, 3:]
+        los = tsg[:3] - x[i, :3]
+        vrel = tsg[3:] - x[i, 3:]
         rn2 = los[0] * los[0] + los[1] * los[1] + los[2] * los[2]
         rn = math.sqrt(rn2)
         omega = _cross(los, vrel) / rn2
@@ -703,9 +740,9 @@ def _rv_one(i, tg, t, h, x, active, pn_on, pn_done, t_pn, pn_n, rv_t_ign, rv_t_e
         has_u = True
         has_want = True
         want = res
-    elif tg >= 0 and active[tg]:                     # the intercept point (_rv_wanted, C3)
-        dr = x[tg, :3] - x[i, :3]
-        dv = x[tg, 3:] - x[i, 3:]
+    elif ok:                                         # the intercept point (_rv_wanted, C3)
+        dr = tsg[:3] - x[i, :3]
+        dv = tsg[3:] - x[i, 3:]
         left = max(0.0, rv_t_end[i] - max(t, rv_t_ign[i]))
         vk = 1e-3 * g_m * left
         a = (dv[0] * dv[0] + dv[1] * dv[1] + dv[2] * dv[2]) - vk * vk
@@ -756,7 +793,7 @@ def _rv_one(i, tg, t, h, x, active, pn_on, pn_done, t_pn, pn_n, rv_t_ign, rv_t_e
         rv_on[i] = True
     if (not guided) and has_u and math.isnan(rv_t_po[i]) and err < reached_tol and burning:
         rv_t_po[i] = t + h
-        if tg >= 0 and active[tg] and not pn_done[i]:
+        if ok and not pn_done[i]:
             pn_on[i] = True
             t_pn[i] = t + h
             return True
@@ -764,31 +801,34 @@ def _rv_one(i, tg, t, h, x, active, pn_on, pn_done, t_pn, pn_n, rv_t_ign, rv_t_e
 
 
 @_jit
-def rv_control_all(t, h, rows, tgts, x, active, pn_on, pn_done, t_pn, pn_n, rv_t_ign, rv_t_end, rv_g, rv_dacs, rv_m,
-                   rv_w, rv_dir, rv_acc, rv_on, rv_t_po, dacs_m, dacs_in_burn, dacs_dv, a_max, w_cap, reached_tol):
-    """The launched RVs rows (live, their targets tgts, -1: none) over the sub-step t -> t + h, in one call
-    (sim/propagate.LiveSim._rv_control, RTT-1a, user 14 December 2026: the same results to rounding): the wanted
-    nose (intercept point before the end of the pitch-over, then the PN command C4), the attitude slewed toward it,
-    the thrust direction, the acceleration over the sub-step (motor along it, DACS normal to it, its budget debited),
-    the end of the pitch-over (PN from then on). Returns True when a PN started (the caller's glue is stale)."""
+def rv_control_all(t, h, rows, tgs, tok, x, active, pn_on, pn_done, t_pn, pn_n, rv_t_ign, rv_t_end, rv_g, rv_dacs,
+                   rv_m, rv_w, rv_dir, rv_acc, rv_on, rv_t_po, dacs_m, dacs_in_burn, dacs_dv, a_max, w_cap,
+                   reached_tol):
+    """The launched RVs rows (live, their targets' states tgs at t and tok: known, RV-2) over the sub-step
+    t -> t + h, in one call (sim/propagate.LiveSim._rv_control, RTT-1a, user 14 December 2026: the same results to
+    rounding): the wanted nose (intercept point before the end of the pitch-over, then the PN command C4), the
+    attitude slewed toward it, the thrust direction, the acceleration over the sub-step (motor along it, DACS normal
+    to it, its budget debited), the end of the pitch-over (PN from then on). Returns True when a PN started (the
+    caller's glue is stale)."""
     started = False
     for q in range(rows.shape[0]):
-        if _rv_one(rows[q], tgts[q], t, h, x, active, pn_on, pn_done, t_pn, pn_n, rv_t_ign, rv_t_end, rv_g, rv_dacs,
-                   rv_m, rv_w, rv_dir, rv_acc, rv_on, rv_t_po, dacs_m, dacs_in_burn, dacs_dv, a_max, w_cap,
+        if _rv_one(rows[q], tgs[q], tok[q], t, h, x, active, pn_on, pn_done, t_pn, pn_n, rv_t_ign, rv_t_end, rv_g,
+                   rv_dacs, rv_m, rv_w, rv_dir, rv_acc, rv_on, rv_t_po, dacs_m, dacs_in_burn, dacs_dv, a_max, w_cap,
                    reached_tol):
             started = True
     return started
 
 
 @_jit_parallel
-def rv_control_par(t, h, rows, tgts, x, active, pn_on, pn_done, t_pn, pn_n, rv_t_ign, rv_t_end, rv_g, rv_dacs, rv_m,
-                   rv_w, rv_dir, rv_acc, rv_on, rv_t_po, dacs_m, dacs_in_burn, dacs_dv, a_max, w_cap, reached_tol):
+def rv_control_par(t, h, rows, tgs, tok, x, active, pn_on, pn_done, t_pn, pn_n, rv_t_ign, rv_t_end, rv_g, rv_dacs,
+                   rv_m, rv_w, rv_dir, rv_acc, rv_on, rv_t_po, dacs_m, dacs_in_burn, dacs_dv, a_max, w_cap,
+                   reached_tol):
     """rv_control_all on all the cores (RTT-1a task 3, user 15 December 2026): the same bits (each RV computed by
     the same _rv_one, the RVs independent); called under PAR_LOCK."""
     n = rows.shape[0]
     st = np.zeros(n, np.bool_)
     for q in _prange(n):
-        st[q] = _rv_one(rows[q], tgts[q], t, h, x, active, pn_on, pn_done, t_pn, pn_n, rv_t_ign, rv_t_end, rv_g,
-                        rv_dacs, rv_m, rv_w, rv_dir, rv_acc, rv_on, rv_t_po, dacs_m, dacs_in_burn, dacs_dv, a_max,
-                        w_cap, reached_tol)
+        st[q] = _rv_one(rows[q], tgs[q], tok[q], t, h, x, active, pn_on, pn_done, t_pn, pn_n, rv_t_ign, rv_t_end,
+                        rv_g, rv_dacs, rv_m, rv_w, rv_dir, rv_acc, rv_on, rv_t_po, dacs_m, dacs_in_burn, dacs_dv,
+                        a_max, w_cap, reached_tol)
     return st.any()

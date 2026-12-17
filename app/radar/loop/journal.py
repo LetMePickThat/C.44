@@ -29,6 +29,12 @@ file, sim/radar_run.py).
                   v_kms (3), sigma_r_km, sigma_v_kms, identity (a "drop": NaN and ""); read with none before version 14;
                   version 15 (UL-LEVEL, user 16 December 2026): ul.level (-1: none; read without a level before 15);
                   version 17 (ORT-H, user 16 December 2026): ul.own (an own RV's message; read as absent before 17)
+  rv.*            (version 18, the radar -> RV guidance feed, RV-0.1/RV-3, user 17 December 2026) one row per feed
+                  message: the engaged tracks' "state" messages (same fields as a dl "state"): t_s, track, t_est_s,
+                  frame, r_km (3), v_kms (3), sigma_r_km, sigma_deg, sigma_v_kms, identity, cls;
+                  version 19 (RV-4, 17 December 2026): the "drop" messages (an engaged track's end: merged_into
+                  the kept track, else -1; the state's fields NaN / "") and rv.kind ("state" / "drop"; a version
+                  18 journal's rows are read as "state"); read with none before version 18
 The later steps (confirmations, tracks) add their own tables and raise JOURNAL_VERSION.
 """
 from __future__ import annotations
@@ -41,7 +47,7 @@ import numpy as np
 
 from .interface import INTERFACE_VERSION, Echo, Look
 
-JOURNAL_VERSION = 17             # 2 (RMPv2 R1 e): echo.path_loss_db; 3 (R1 f): det.*; 4 (gap E): det.job, conf.*,
+JOURNAL_VERSION = 19             # 2 (RMPv2 R1 e): echo.path_loss_db; 3 (R1 f): det.*; 4 (gap E): det.job, conf.*,
 #                                  the confirmation looks and their echoes with the others; 5 (gap F): trk.* (the
 #                                  track events), the track update looks with the confirmation looks; 6: det.dir_meas
 #                                  (the measured direction the plot shows, NaN when none; a version 5 journal is read
@@ -57,8 +63,11 @@ JOURNAL_VERSION = 17             # 2 (RMPv2 R1 e): echo.path_loss_db; 3 (R1 f): 
 #                                  data link messages); 13 (16 December 2026): dl.merged_into; 14 (16 December
 #                                  2026): ul.* (the uplink's messages); 15 (UL-LEVEL, user 16 December 2026): ul.level;
 #                                  16 (DL-SIGV, user 16 December 2026): dl.sigma_v_kms; 17 (ORT-H, user 16
-#                                  December 2026): ul.own
-_READ_VERSIONS = (5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17)
+#                                  December 2026): ul.own; 18 (RV-0.1/RV-3, user 17 December 2026): rv.* (the radar
+#                                  -> RV guidance feed's messages); 19 (RV-4, 17 December 2026): rv.kind and
+#                                  rv.merged_into (the feed's "drop" messages; a version 18 journal reads as
+#                                  kind "state")
+_READ_VERSIONS = (5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19)
 _LOOK_FIELDS = ("look_id", "t_s", "face", "band", "dir_ship", "freq_ghz", "pol", "waveform", "hpbw_deg")
 _ECHO_FIELDS = ("look_id", "range_km", "range_rate_mps", "off_u_deg", "off_v_deg", "rcs_dbsm", "snr_db", "path_loss_db")
 
@@ -83,7 +92,7 @@ _OP_FIELDS = ("t_s", "track", "kind", "value")
 
 def write(path: str, meta: dict, looks: Sequence[Look], echoes: Sequence[Echo], detections: Sequence = (),
           confirm: Sequence[dict] = (), tracks: Sequence[dict] = (), operator: Sequence[dict] = (),
-          datalink: Sequence[dict] = (), uplink: Sequence[dict] = ()) -> None:
+          datalink: Sequence[dict] = (), uplink: Sequence[dict] = (), rv_link: Sequence[dict] = ()) -> None:
     z = {"journal_version": np.array(JOURNAL_VERSION), "interface_version": np.array(INTERFACE_VERSION),
          "meta": np.array(json.dumps(meta, default=str, ensure_ascii=False))}
     z["look.look_id"] = np.array([lk.look_id for lk in looks], np.int64)
@@ -144,6 +153,19 @@ def write(path: str, meta: dict, looks: Sequence[Look], echoes: Sequence[Echo], 
     z["ul.identity"] = np.array([str(m.get("identity", "")) for m in uplink], "U16")
     z["ul.level"] = np.array([-1 if m.get("level") is None else int(m["level"]) for m in uplink], np.int64)   # (v15; -1: none)
     z["ul.own"] = np.array([bool(m.get("own", False)) for m in uplink], bool)                                 # (v17)
+    z["rv.t_s"] = np.array([float(m["t_s"]) for m in rv_link], np.float64)                                    # (v18)
+    z["rv.track"] = np.array([int(m["track"]) for m in rv_link], np.int64)
+    z["rv.kind"] = np.array([str(m.get("kind", "state")) for m in rv_link], "U8")                            # (v19)
+    z["rv.merged_into"] = np.array([int(m.get("merged_into", -1)) for m in rv_link], np.int64)               # (v19)
+    z["rv.t_est_s"] = np.array([float(m.get("t_est_s", np.nan)) for m in rv_link], np.float64)
+    z["rv.frame"] = np.array([str(m.get("frame", "")) for m in rv_link], "U16")
+    z["rv.r_km"] = np.array([m.get("r_km", nan3) for m in rv_link], np.float64).reshape(-1, 3)
+    z["rv.v_kms"] = np.array([m.get("v_kms", nan3) for m in rv_link], np.float64).reshape(-1, 3)
+    z["rv.sigma_r_km"] = np.array([float(m.get("sigma_r_km", np.nan)) for m in rv_link], np.float64)
+    z["rv.sigma_deg"] = np.array([float(m.get("sigma_deg", np.nan)) for m in rv_link], np.float64)
+    z["rv.sigma_v_kms"] = np.array([float(m.get("sigma_v_kms", np.nan)) for m in rv_link], np.float64)
+    z["rv.identity"] = np.array([str(m.get("identity", "")) for m in rv_link], "U16")
+    z["rv.cls"] = np.array([str(m.get("cls", "")) for m in rv_link], "U32")
     tmp = f"{path}.{os.getpid()}.tmp"
     with open(tmp, "wb") as fh:
         np.savez(fh, **z)
@@ -218,5 +240,18 @@ def read(path: str) -> dict:
                 if "ul.own" in z.files and bool(z["ul.own"][k]):              # (v17, ORT-H)
                     m["own"] = True
             ul.append(m)
+        rv = []                                          # (version 18: the radar -> RV feed; before: none)
+        for k in range(len(z["rv.t_s"]) if "rv.t_s" in z.files else 0):
+            kind = str(z["rv.kind"][k]) if "rv.kind" in z.files else "state"       # (v19: the drops too)
+            m = {"t_s": float(z["rv.t_s"][k]), "track": int(z["rv.track"][k]), "kind": kind,
+                 "t_est_s": float(z["rv.t_est_s"][k]), "frame": str(z["rv.frame"][k]),
+                 "r_km": [float(a) for a in z["rv.r_km"][k]],
+                 "v_kms": [float(a) for a in z["rv.v_kms"][k]],
+                 "sigma_r_km": float(z["rv.sigma_r_km"][k]), "sigma_deg": float(z["rv.sigma_deg"][k]),
+                 "sigma_v_kms": float(z["rv.sigma_v_kms"][k]),
+                 "identity": str(z["rv.identity"][k]), "cls": str(z["rv.cls"][k])}
+            if kind == "drop":
+                m["merged_into"] = int(z["rv.merged_into"][k]) if "rv.merged_into" in z.files else -1
+            rv.append(m)
     return {"meta": meta, "looks": looks, "echoes": echoes, "detections": dets, "confirm": conf, "tracks": trk,
-            "operator": op, "datalink": dl, "uplink": ul}
+            "operator": op, "datalink": dl, "uplink": ul, "rv_link": rv}

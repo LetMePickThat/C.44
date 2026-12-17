@@ -54,6 +54,10 @@ It describes the WORLD only (the radar is the mission file it cites); values of 
   LAUNCH    {"t_s": in [0, duration] (and >= the ship object's t_appear_s), "n": >= 1 RVs fired,
              "target": "ship" | an object id | a group member "<group>#<k>" | a launched RV "<launcher>/RV#<k>",
                        never the launcher itself nor one of its own RVs (no other limit, user 6 December 2026),
+                       or a reference {"source": "truth" | "track" | "manual", "id": ...} (RV-1): a plain name is a
+                       truth target (the test scenarios unchanged); "track" (RV-3): id the track number (an integer),
+                       the RV waits for the track to exist, fed by the radar's periodic RV feed; "manual" reserved
+                       for RV-8, refused by validate until then; a truth id is the same vocabulary as the plain name
              "block": "auto" (default: the target's side) | "+Y" | "-Y"   (the ownship only)}
             RVs launched by a ship (phase 6, Documentation/truth/RV_flight_specification.md): each becomes a row of class
             RV, identity of its launcher, internal id from the launcher's STABLE id: "ship/RV#<k>" for the ownship,
@@ -261,6 +265,25 @@ def launcher_of(kid: str) -> Optional[str]:
     return head if sep and head and k.isdigit() else None
 
 
+TARGET_SOURCES = ("truth", "track", "manual")      # RV-1: a launch's target reference (track: RV-3, manual: RV-8)
+
+
+def target_ref(la: dict) -> Tuple[Optional[str], Optional[object]]:
+    """The launch's target reference (RV-1): (source, id); a plain name is ("truth", the name). The id of a
+    "track" source is the track number (an integer, RV-3). A malformed reference gives (None, None) or the
+    partial values (validate() reports the problems)."""
+    tgt = la.get("target")
+    if isinstance(tgt, str):
+        return "truth", tgt
+    if isinstance(tgt, dict):
+        tid = tgt.get("id")
+        if isinstance(tid, bool) or (not isinstance(tid, str) and not isinstance(tid, int)) or \
+                (isinstance(tid, str) and not tid) or (isinstance(tid, int) and tid < 0):
+            tid = None
+        return tgt.get("source"), tid
+    return None, None
+
+
 def _check_rcs_file(o: dict, tag: str, err: List[str]) -> None:
     """rcs_file (step F): a model that has a truth table in assets/truth/rcs, or "none"."""
     if "rcs_file" in o:
@@ -286,7 +309,20 @@ def _check_launches(o: dict, tag: str, err: List[str], duration: float, is_ship:
         n = la.get("n")
         if not isinstance(n, int) or isinstance(n, bool) or n < 1:
             err.append(f"{tg}: n must be an integer >= 1")
-        if not isinstance(la.get("target"), str) or not la["target"]:
+        tgt = la.get("target")
+        if isinstance(tgt, str):
+            if not tgt:
+                err.append(f"{tg}: a target is needed ('ship', an object, a group member or a launched RV)")
+        elif isinstance(tgt, dict):
+            src, tid = target_ref(la)
+            if sorted(tgt) != ["id", "source"] or src not in TARGET_SOURCES or tid is None or \
+                    (src == "truth" and not isinstance(tid, str)) or (src == "track" and
+                                                                      (not isinstance(tid, int) or isinstance(tid, bool))):
+                err.append(f"{tg}: target must be a name or a reference "
+                           f"{{'source': 'truth', 'id': a target name}} | {{'source': 'track', 'id': a track number}}")
+            elif src == "manual":
+                err.append(f"{tg}: target source 'manual' is reserved, not implemented yet (RV-8)")
+        else:
             err.append(f"{tg}: a target is needed ('ship', an object, a group member or a launched RV)")
         if "block" in la:
             if not is_ship:
@@ -454,8 +490,10 @@ def validate(sc: dict) -> List[str]:
         if not isinstance(o, dict) or not isinstance(o.get("launches"), list):
             continue
         for i, la in enumerate(o["launches"]):
-            tgt = la.get("target") if isinstance(la, dict) else None
-            if not isinstance(tgt, str) or not tgt:
+            if not isinstance(la, dict):
+                continue
+            src, tgt = target_ref(la)
+            if src != "truth" or not tgt:               # a malformed / reserved reference: _check_launches reports
                 continue
             if tgt == owner or launcher_of(tgt) == owner:
                 err.append(f"{tag}.launches[{i}]: target '{tgt}' is the launcher itself or one of its own RVs")
@@ -623,7 +661,12 @@ def rename_refs(sc: dict, old: str, new: str, group: bool = False) -> None:
                 a["id"] = ren(a.get("id"))
         for m in list(o.get("manoeuvres", [])) + list(o.get("launches", []) if isinstance(o.get("launches"), list) else []):
             if isinstance(m, dict) and "target" in m:
-                m["target"] = ren(m["target"])
+                if isinstance(m["target"], dict):       # RV-1: a target reference, the truth id follows a rename
+                    tid = m["target"].get("id")
+                    if m["target"].get("source") == "truth" and isinstance(tid, str):
+                        m["target"]["id"] = ren(tid)
+                else:
+                    m["target"] = ren(m["target"])
         if not group and "around" in o:
             o["around"] = ren(o["around"])
 

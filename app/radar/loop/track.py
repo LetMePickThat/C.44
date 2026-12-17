@@ -68,6 +68,8 @@ from radar.track import tracking as trk
 from radar.track import trackmodel as tm_
 from infra.params import P
 
+from .datalink import RV_PERIOD_S
+
 from cms import cms as cms_
 from .interface import Look
 
@@ -208,6 +210,9 @@ class TrackManager:
         self.events: List[dict] = []                         # opened / lost / dropped / level / mode (drained)
         self.hits: List[dict] = []                           # the Ku updates' measures, the display's Ku plots (drained)
         self.link: List[dict] = []                           # the data link's messages (radar/loop/datalink.py, drained)
+        self.rv_link: List[dict] = []                        # (RV-0.1/RV-3) the radar -> RV guidance feed, drained
+        self.rv_engaged: set = set()                         # the track numbers engaged: targets of the ownship's
+        self._rv_next = RV_PERIOD_S                          # RVs in flight (pushed by the sim); next emission multiple
         # (RT-PERF V3) tid -> (the measures' windows, characterisation()'s window statistics computed from them);
         # kept here, not on the Track (the snapshots carry the tracks), forgotten with the track (_end)
         self._char_memo: Dict[int, tuple] = {}
@@ -493,24 +498,52 @@ class TrackManager:
             return None
         return np.asarray(msg["r_km"], float), np.asarray(msg["v_kms"], float)
 
-    def _publish(self, tr: Track, t_pub: float) -> None:
-        """(Data link D2, D4, D5) The track's state sent at t_pub, extrapolated to t_pub by the tracker's own model
-        (its prediction, the manoeuvre noise included: user 16 December 2026), t_est_s = t_pub; the track itself
-        unchanged; an ORT never sent."""
-        if tr.ort or tr.tid not in self.tracks or not self.link_up:
-            return
+    def _state_msg(self, tr: Track, t_pub: float) -> dict:
+        """(D4) The track's "state" message at t_pub: its state extrapolated to t_pub by the tracker's own model
+        (its prediction, the manoeuvre noise included), t_est_s = t_pub; from the centre of gravity; inertial
+        (ICRF from the central body's centre) when the navigation gives the ship's orbit, else ship."""
         x, p = self._view(tr, float(t_pub))
         r, v = x[0:3] + self._lever(float(t_pub)), x[3:6].copy()      # (F1: from the centre of gravity)
         own = self._ship_state(float(t_pub))
         frame = "ship"
         if own is not None:
             r, v, frame = r + own[0], v + own[1], "inertial"
-        pr = tr.cms_probs or {}
-        self.link.append({"t_s": float(t_pub), "track": int(tr.tid), "kind": "state", "t_est_s": float(t_pub),
-                          "frame": frame, "r_km": [float(a) for a in r], "v_kms": [float(a) for a in v],
-                          "sigma_r_km": self._range_sigma_km(x, p), "sigma_deg": self._ang_sigma_deg(x, p),
-                          "sigma_v_kms": self._vel_sigma_kms(p),                  # (DL-SIGV)
-                          "identity": str(tr.cms_identity), "cls": self._sent_view(tr)[1]})
+        return {"t_s": float(t_pub), "track": int(tr.tid), "kind": "state", "t_est_s": float(t_pub),
+                "frame": frame, "r_km": [float(a) for a in r], "v_kms": [float(a) for a in v],
+                "sigma_r_km": self._range_sigma_km(x, p), "sigma_deg": self._ang_sigma_deg(x, p),
+                "sigma_v_kms": self._vel_sigma_kms(p),                  # (DL-SIGV)
+                "identity": str(tr.cms_identity), "cls": self._sent_view(tr)[1]}
+
+    def _publish(self, tr: Track, t_pub: float) -> None:
+        """(Data link D2, D4, D5) The track's state sent at t_pub (a "state" message, _state_msg); an ORT never
+        sent; nothing while DATALINK UP is off. The track itself is unchanged."""
+        if tr.ort or tr.tid not in self.tracks or not self.link_up:
+            return
+        self.link.append(self._state_msg(tr, t_pub))
+
+    def set_rv_engaged(self, tids) -> None:
+        """(RV-3) The engaged track numbers, replaced: the targets of the ownship's RVs in flight (the world's
+        computation, pushed by the sim before each engine stretch, as the uplink's messages)."""
+        self.rv_engaged = {int(t) for t in tids}
+
+    def _publish_rv_due(self, t0: float) -> None:
+        """(RV-0.1/RV-3) The radar -> RV guidance feed, emitted from the CMS cycle at t0 (an absolute multiple of
+        the 1 s period, the same instant in both engines): a "state" message (_state_msg, the D4 extrapolation) per
+        engaged track, for each multiple of datalink.rv_period_s since the last emission (with the 1 s periods: t0
+        itself, the tracker predicted to it). Independent of DATALINK UP (the ship's own RVs are fed). A track's
+        end is sent once as a "drop" (_rv_drop, RV-4): a merge redirects the RV to the kept number, a loss starts
+        the self-destruction clock (RV-0.3); an ORT is never published (an ORT is never a target)."""
+        if not self.rv_engaged:
+            self._rv_next = max(self._rv_next, math.floor(t0 / RV_PERIOD_S) * RV_PERIOD_S + RV_PERIOD_S)
+            return
+        m = self._rv_next
+        while m <= t0 + 1e-9:
+            for tid in sorted(self.rv_engaged):
+                tr = self.tracks.get(tid)
+                if tr is not None and not tr.ort:
+                    self.rv_link.append(self._state_msg(tr, m))
+            m += RV_PERIOD_S
+        self._rv_next = m
 
     @staticmethod
     def _sent_view(tr: Track) -> Tuple[str, str]:
@@ -525,6 +558,16 @@ class TrackManager:
             return
         self.link.append({"t_s": float(t), "track": int(tid), "kind": "drop",
                           "merged_into": -1 if merged_into is None else int(merged_into)})
+
+    def _rv_drop(self, tid: int, t: float, merged_into: Optional[int] = None) -> None:
+        """(RV-4) The radar -> RV feed's drop: an engaged track ended (merged: merged_into the kept number, M4;
+        lost / dropped / out of the DI / an ORT: -1). Independent of DATALINK UP, like the feed's states: the
+        truth starts the RV's self-destruction on it (RV-0.3), cancels it on a reacquisition (a state newer
+        than the drop, D10)."""
+        if int(tid) not in self.rv_engaged:
+            return
+        self.rv_link.append({"t_s": float(t), "track": int(tid), "kind": "drop",
+                             "merged_into": -1 if merged_into is None else int(merged_into)})
 
     def _period(self, tr: Track) -> float:
         return th.level_params(tr.level).period_s
@@ -682,6 +725,7 @@ class TrackManager:
                         self._event(tr, t0, "own RV track" if ort else "own RV track ended", why=why)
                         if ort:
                             self._drop(tr.tid, t0)             # (data link D5: an ORT is never sent)
+                            self._rv_drop(tr.tid, t0)          # (RV-4: an ORT is never a target)
                     elif ort and info.split(" ")[0] != tr.ort_info.split(" ")[0]:    # (ORT-H D2: confirmed / provisional)
                         self._event(tr, t0, "ORT " + info.split(" ")[0], why=info)
                     tr.ort_info = info
@@ -764,6 +808,7 @@ class TrackManager:
             self.cms.held = set(self.coast)                # (D10) the CMS keeps a lost track's memory while it is kept
             verdicts = self.cms.evaluate(t0, reports, self._own_launches(t0))
             self._schedule(_cycle(t0 + cms_.CMS_LATENCY_S, q), "level", verdicts)
+        self._publish_rv_due(t0)                           # (RV-3: the radar -> RV feed, at the 1 s cycle)
         if self.tracks:
             self.cms_cycle = k + max(1, int(round(cms_.CMS_PERIOD_S / q)))
             self._schedule(self.cms_cycle, "cms", None)
@@ -1112,6 +1157,7 @@ class TrackManager:
         self._event(tr, t, status, why=why, **kw)
         if not tr.ort:
             self._drop(tr.tid, t, kw.get("merged_into"))   # (data link: the receivers drop it)
+            self._rv_drop(tr.tid, t, kw.get("merged_into"))   # (RV-4: the RV feed, a merge redirects)
         del self.tracks[tr.tid]
         self.corr.pop(tr.tid, None)                    # (UL-CORR: its association gone with it)
         self.link_state.pop(tr.tid, None)
@@ -1372,6 +1418,11 @@ class TrackManager:
     def drain_link(self) -> List[dict]:
         """(Data link) The messages published since the last drain, in their publication order."""
         out, self.link = self.link, []
+        return out
+
+    def drain_rv(self) -> List[dict]:
+        """(RV-3) The radar -> RV guidance feed's messages since the last drain, in their emission order."""
+        out, self.rv_link = self.rv_link, []
         return out
 
 

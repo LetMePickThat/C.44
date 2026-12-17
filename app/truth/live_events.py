@@ -20,7 +20,8 @@ from the start (to the bit).
             l'apparition de débris, de STs, de ships"): bodies added to the world during the play, rows of the truth
             that did not exist (truth/stream.TruthStream._rebuild: the record grows, its past copied row by row):
            launch item:  {"n": >= 1, "target", "block": "auto" | "+Y" | "-Y"}   (the ownship's LAUNCH without its t_s:
-                          appended to ship.launches, its RVs "ship/RV#k" numbered after the others)
+                          appended to ship.launches, its RVs "ship/RV#k" numbered after the others; the target a plain
+                          truth name or a reference {"source": "truth" | "track" | "manual", "id"}, RV-1)
            object item:  an OBJECT without t_appear_s (it appears at the event's instant), its state "relative" (from
                           the ship at its appearance: the only state given at the appearance; an absolute state is the
                           body's at t = 0)

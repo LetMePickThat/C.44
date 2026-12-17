@@ -184,7 +184,7 @@ def _upstream(sc: dict) -> Dict[tuple, set]:
         for k in range(int(g.get("n", 0))):
             up.update(edges(f"{g['id']}#{k}", g, False, g.get("around", "ship")))
     for kid, owner, _j, la in scn.launched_rvs(sc):   # a launched RV: its launcher (state and attitude at the
-        tgt = ("p", la.get("target", "ship"))          # launch) and its target (intercept point, guidance)
+        tgt = ("p", scn.target_ref(la)[1] or "ship")   # launch) and its target (intercept point, guidance)
         up[("p", kid)] = {("p", owner), ("a", owner), tgt}
         up[("a", kid)] = {("p", kid), tgt}
     return up

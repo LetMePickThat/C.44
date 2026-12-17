@@ -160,6 +160,7 @@ class RadarPlayer:
 
     _dl_up = True                                        # (DATALINK UP) the ship transmits its tracks
     _dl_down = True                                      # (DATALINK DWN) the ship receives the friendly objects' messages
+    _rv_src = None                                       # (RV-3) the world's radar -> RV feed source (sim/rv_link.py)
 
     def __init__(self, engine_factory: Callable[[], object], t0_s: float = 0.0, step_s: float = PLAY_STEP_S,
                  persist_s: float = PERSIST_S, wall: Callable[[], float] = time.perf_counter):
@@ -212,6 +213,8 @@ class RadarPlayer:
             self._uplink = UplinkPicture()
             if getattr(self, "_ul_src", None) is not None:
                 self._ul_src.reset(t0 - 1e-6)
+            if getattr(self, "_rv_src", None) is not None:   # (RV-3: the play restarts, the feed held is stale)
+                self._rv_src.reset()
             # the revisit played (user, 12 December 2026): per scan position its last search look, the intervals
             # (t, sector index array, interval array) of each step, the plan's sector ids
             self._rev: Deque[tuple] = deque()
@@ -369,6 +372,8 @@ class RadarPlayer:
                     dt = min(dt, t_c - eng.t)
                 if eng.t >= float(t_target) - 1e-12:
                     break
+                if self._rv_src is not None:            # (RV-3: the engaged tracks pushed before the step's
+                    eng.cm.tm.set_rv_engaged(self._rv_src.engaged(float(eng.t)))   # possible emissions)
                 st = eng.advance(dt)
                 self._take(st)
                 if budget_s is not None and self._wall() - start >= budget_s:
@@ -458,6 +463,8 @@ class RadarPlayer:
         for e in getattr(st, "track_events", ()):
             self._trk_ev.append((float(e["t_s"]), str(e["event"])))
         self._link.push(getattr(st, "datalink", ()))     # (data link D2)
+        if getattr(self, "_rv_src", None) is not None:   # (RV-3: the radar -> RV feed, consumed by the truth ahead)
+            self._rv_src.push(getattr(st, "rv_link", ()))
         if getattr(self, "_ul_src", None) is not None:   # (uplink U2: the friendly objects' own positions)
             ul = self._ul_src.messages_to(float(st.t1_s))
             if self._dl_down:                        # (DATALINK DWN off: sent, never received)
@@ -681,6 +688,15 @@ class RadarPlayer:
             self._ul_src = source
             if source is not None:
                 source.reset(float(self._eng.t) - 1e-6)
+
+    def set_rv_source(self, source) -> None:
+        """(RV-3) The world's radar -> RV guidance feed (sim/rv_link.RvSource: the engaged tracks at t, the picture
+        the truth consumes ahead, reset at a restart or a seek); None: no feed. The play's instant is not
+        touched."""
+        with self._lock:
+            self._rv_src = source
+            if source is not None:
+                source.reset()
 
     def uplink(self, t: Optional[float] = None) -> Tuple[int, Optional[float]]:
         """(Uplink) (friendly objects held, sent instant of the last message received) at t (default: the engine's)."""

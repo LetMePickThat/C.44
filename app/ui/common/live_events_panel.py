@@ -393,14 +393,18 @@ class LiveEventsPanel(QObject):
     add_requested = pyqtSignal(str, float, dict)
     cancel_requested = pyqtSignal(str)                   # (RTT-5a3: a line's key)
 
-    def __init__(self, t_now, t_max, parent=None, host: Optional[ViewNodeHost] = None, sc=None, selected=None):
+    def __init__(self, t_now, t_max, parent=None, host: Optional[ViewNodeHost] = None, sc=None, selected=None,
+                 tracks=None, truth_on=None):
         """t_now(), t_max(): the instant shown and the scenario's end (callables); host: the view's node (RTT-5a2);
         sc(), selected(): the scenario of the run (its live events in) and the view's selection, for the launch
-        dialog (DW-4 L1)."""
+        dialog (DW-4 L1); tracks(): the live radar tracks' numbers (the dialog's radar group, RV-5); truth_on():
+        the TRUTH view's key (the dialog's truth group, RV-0.4)."""
         super().__init__(parent)
         self._t_now, self._t_max = t_now, t_max
         self._sc = sc or (lambda: None)
         self._sel = selected or (lambda: None)
+        self._tracks = tracks or (lambda: [])
+        self._truth_on = truth_on or (lambda: True)
         self.launch_dialog = None                        # (DW-4 L1: one at a time)
         self.host = host
         self.lines: List[dict] = []                      # RTT-5a3: every line of the run (truth/live_events.LINE)
@@ -526,7 +530,7 @@ class LiveEventsPanel(QObject):
         dlg.show()
 
     def open_launch(self, target: Optional[str] = None) -> None:
-        """DW-4 L1: the launch dialog (not modal; one at a time: a second call brings the open one forward, its
+        """DW-4 L1/RV-5: the launch dialog (not modal; one at a time: a second call brings the open one forward, its
         target set when given); target: the body aimed at by default (else the view's selection)."""
         dlg = self.launch_dialog
         if dlg is not None:
@@ -537,20 +541,29 @@ class LiveEventsPanel(QObject):
             return
         from ui.common.launch_dialog import LaunchDialog
         dlg = self.launch_dialog = LaunchDialog(self._sc(), self._t_now, field_max(self._t_max()),
-                                                target if target is not None else self._sel(), self.box.window())
+                                                target if target is not None else self._sel(), self.box.window(),
+                                                tracks=self._track_names(), truth_on=bool(self._truth_on()))
         dlg.applied.connect(self.add_requested.emit)
         dlg.finished.connect(lambda _r: setattr(self, "launch_dialog", None))
         dlg.show()
 
-    def open_launch_tracks(self, tracks: list) -> None:
-        """(User, 16 December 2026) "Launch at <track>": the launch window on radar tracks, not functional (UI only:
-        Apply greyed, nothing emitted); one at a time with the truth launch window (the open one brought forward)."""
+    def _track_names(self) -> List[tuple]:
+        """(RV-5) The live radar tracks as (shown name, tracker number) for the dialog's radar group."""
+        from ui.common.sim_view import track_name
+        return [(track_name(n), int(n)) for n in self._tracks()]
+
+    def open_launch_tracks(self, tids: list) -> None:
+        """(RV-5, KVL-2) "Launch RV at T0xx" (TAC DISP, RADAR DATA): the launch window, its radar group the live
+        tracks, the clicked one preselected; one at a time with the other launch window (the open one brought
+        forward). Apply: the same live launch as a truth body's, the target the track's reference."""
         if self.launch_dialog is not None:
             self.launch_dialog.raise_()
             self.launch_dialog.activateWindow()
             return
         from ui.common.launch_dialog import LaunchDialog
         dlg = self.launch_dialog = LaunchDialog(self._sc(), self._t_now, field_max(self._t_max()), None,
-                                                self.box.window(), tracks=list(tracks))
+                                                self.box.window(), tracks=self._track_names(),
+                                                track=int(tids[0]), truth_on=bool(self._truth_on()))
+        dlg.applied.connect(self.add_requested.emit)
         dlg.finished.connect(lambda _r: setattr(self, "launch_dialog", None))
         dlg.show()

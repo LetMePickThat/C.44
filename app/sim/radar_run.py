@@ -498,6 +498,10 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
             world.stream.inject(ev)
             op_done.append(lop.event_entry(ev))
         world._view()
+    from sim.rv_link import RvSource                 # (RV-3: the radar -> RV feed; the truth consumes it ahead)
+    rv_src = RvSource(lambda: world.truth) if world is not None else None
+    if rv_src is not None:
+        world.stream.set_target_supply(rv_src.supply, rv_src.lost)   # (RV-4: the lost tracks' self-destructions)
     if stage_cb:
         stage_cb("look tables and online scheduler")
     eng = (Engine if python else FastEngine)(setup.inputs, setup.mission or {"global": {}, "sectors": []}, seed=setup.seed,
@@ -511,7 +515,13 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
             world.ensure(t_stop)
             if world.done and world.duration < end[0]:
                 end[0] = world.duration
-        return eng.run_to(min(t_stop, end[0]), 1.0, cb)
+        if rv_src is not None:                       # (RV-3: the engaged tracks pushed, the feed drained and held)
+            eng.cm.tm.set_rv_engaged(rv_src.engaged(float(eng.t)))
+        seg = eng.run_to(min(t_stop, end[0]), 1.0, cb)
+        if rv_src is not None:
+            rv_src.push(getattr(seg, "rv_link", ()))
+        rv_msgs.extend(getattr(seg, "rv_link", ()))
+        return seg
     prog = f"{os.path.splitext(setup.path)[0]}.radar_progress.txt"
     t0 = time.time()
     counts = {"n": 0, "looks": 0, "det": 0}
@@ -540,6 +550,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
     trk_ev: list = []                               # gap F: the track events (opened / lost / dropped / level / mode)
     dl_msgs: list = []                              # the data link's messages (radar/loop/datalink.py, D8)
     ul_msgs: list = []                              # the uplink's messages (sim/datalink.py UplinkSource)
+    rv_msgs: list = []                              # RV-3: the radar -> RV feed's messages (radar/loop/journal.py v18)
     from sim.datalink import UplinkSource
     ul_src = UplinkSource(lambda: (setup.oracle.sc, setup.oracle.truth))
     ul_src.reset(float(eng.t) - 1e-6)
@@ -660,7 +671,8 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
         rt.close()
     rp, sp = lj.radar_path(setup.path), scoring_path(setup.path)
     op_done.extend(ops.apply_due(eng))
-    lj.write(rp, meta, looks, echoes, dets, conf, trk_ev, sorted(op_done, key=lambda e: e["t_s"]), dl_msgs, ul_msgs)
+    lj.write(rp, meta, looks, echoes, dets, conf, trk_ev, sorted(op_done, key=lambda e: e["t_s"]), dl_msgs, ul_msgs,
+             rv_msgs)
     write_scoring(sp, meta, setup.oracle.scoring)
     return rp, sp
 

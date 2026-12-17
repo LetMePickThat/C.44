@@ -66,7 +66,9 @@ class PlayerWindow(QMainWindow):
         from ui.common.live_events_panel import LiveEventsPanel, ViewNodeHost
         self.live = LiveEventsPanel(lambda: self.view.t, lambda: self.view.scenario_duration(), self,   # RTT-5a (B11)
                                     host=ViewNodeHost(self.view),                  # (RTT-5a2: the manoeuvre node)
-                                    sc=lambda: self.view.sc, selected=lambda: self.view.selected)   # (DW-4 L1)
+                                    sc=lambda: self.view.sc, selected=lambda: self.view.selected,   # (DW-4 L1)
+                                    tracks=lambda: self.view.live_track_ids(),     # (RV-5: the dialog's radar group)
+                                    truth_on=lambda: bool(self.view.view_keys["truth"]))   # (RV-0.4)
         # U5 (user, 15 December 2026): Info and OWNSHIP MANOEUVRES in a column of their own, where ALARMS was
         right.removeWidget(self.view.info_box)
         right.setStretchFactor(self.view.status_box.box, 1)   # (the launch cells whole above, RADAR STATUS the rest)
@@ -80,7 +82,7 @@ class PlayerWindow(QMainWindow):
         self.live.cancel_requested.connect(self.view.radar.cancel_live_event)
         self.view.live_line_picked.connect(self.live.select_key)   # (U6: a mark clicked, its line selected)
         self.view.launch_requested.connect(self.live.open_launch)  # (DW-4 L1: "Launch RV at <object>")
-        self.view.launch_track_requested.connect(self.live.open_launch_tracks)   # ("Launch at <track>": UI only)
+        self.view.launch_track_requested.connect(self.live.open_launch_tracks)   # (RV-5: "Launch RV at T0xx")
         self.view.radar.live_events_changed.connect(self._live_changed)
         self.view.radar.event_refused.connect(lambda msg: QMessageBox.warning(self, TITLE, msg))
         self.menu = QMenu(self)

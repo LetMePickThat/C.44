@@ -96,6 +96,7 @@ class FastStep:
         self.track_events: List[dict] = []                # gap F: opened / lost / dropped / level / mode
         self.track_hits: List[dict] = []                  # the Ku updates' measures (the display's Ku plots)
         self.datalink: List[dict] = []                    # the data link's messages (radar/loop/datalink.py)
+        self.rv_link: List[dict] = []                     # RV-3: the radar -> RV guidance feed's messages
         self._looks: Optional[List[Look]] = None
 
     @property
@@ -168,6 +169,7 @@ class FastStep:
             out.track_events.extend(st.track_events)
             out.track_hits.extend(st.track_hits)
             out.datalink.extend(st.datalink)
+            out.rv_link.extend(st.rv_link)
         out.tracks = steps[-1].tracks
         return out
 
@@ -685,6 +687,7 @@ class FastEngine:
         step.tracks, step.track_events = self.cm.tm.snapshot(t1), self.cm.tm.drain()
         step.track_hits = self.cm.tm.drain_hits()
         step.datalink = self.cm.tm.drain_link()
+        step.rv_link = self.cm.tm.drain_rv()
         return step
 
     def _eclipsed(self, band: str, t_rx: float) -> bool:

@@ -397,6 +397,32 @@ def test_launch_lines_cancelled_before_they_fire():
 
 
 
+def test_live_launch_event_carries_a_target_reference():
+    """RV-1/RV-3: a live launch event's target may be a reference {"source": "truth", "id"} or {"source": "track",
+    "id": the number}: checked against the scenario (an empty list), applied (the launch appended, the scenario
+    valid), the LINE carries the reference, a REMOVE before it fires keeps it cancelled; a "manual" reference is
+    refused at the check (reserved, RV-8)."""
+    from truth import live_events as le
+    from truth import scenario as scn
+    sc = _scenario()
+    ref = {"source": "truth", "id": "OBJ-1"}
+    ev = le.event(1, "launch", 120.0, 120.0, {"n": 2, "target": ref})
+    assert le.check(sc, ev) == []
+    s = le.apply(sc, ev)
+    assert scn.target_ref(s["ship"]["launches"][-1]) == ("truth", "OBJ-1")
+    ln = next(x for x in le.lines(s, [ev]) if x["kind"] == "launch" and x["ref"] == {"src": "live", "id": 1})
+    assert ln["item"]["target"] == ref and ln["t_s"] == 120.0
+    rm = le.remove_event(2, ln, 120.0)
+    assert le.check_remove(sc, [ev], rm) == []
+    s = le.apply_all(sc, [ev, rm])
+    assert s["ship"]["launches"][-1]["cancelled"] is True and scn.validate(s) == []
+    ev_t = le.event(3, "launch", 130.0, 130.0, {"n": 1, "target": {"source": "track", "id": 7}})
+    assert le.check(sc, ev_t) == [] and scn.validate(le.apply(sc, ev_t)) == []
+    bad = le.event(4, "launch", 140.0, 140.0, {"n": 1, "target": {"source": "manual", "id": "M-1"}})
+    assert "reserved, not implemented yet (RV-8)" in " | ".join(le.check(sc, bad))
+
+
+
 def test_launch_effective_instant_as_the_manoeuvres():
     """DW-4 L3 (user, 16 December 2026): a live launch is authorised at the effective instant a manoeuvre asked at the
     same time would get (le.effective_t: the first step boundary at or after both the asked instant and the engine's

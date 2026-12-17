@@ -169,8 +169,8 @@ class PreviewSim(prop.LiveSim):
                 b_k = np.r_[b_k, pos[th]].astype(np.int64)
                 b_acc = np.ascontiguousarray(np.vstack([b_acc, self.rv_acc[th] @ self.axes]))
                 b_fr = np.r_[b_fr, np.zeros(len(th), np.int64)].astype(np.int64)
-        on = np.flatnonzero(self.pn_on & mine)
-        if len(on):
+        on = np.flatnonzero(self.pn_on & mine & ~self.rv_ext)   # (RV-2: a supplied target is no row of the preview:
+        if len(on):                                             # its guidance is _rv_control's, the PN here truth-only)
             tg = self.pn_tgt[on]
             ok = act[tg] & mine[tg]
             on = on[ok]
@@ -242,7 +242,7 @@ class PreviewSim(prop.LiveSim):
             return
         if fast.USE_NUMBA:
             k_t = np.searchsorted(pr, sel)
-            fast.pn_step(x, prev, sel, self.pn_tgt[sel], self.pn_on[sel], t, self.pn_t[k_t], self.pn_r0[k_t],
+            fast.pn_step(x, prev, act, sel, self.pn_tgt[sel], self.pn_on[sel], t, self.pn_t[k_t], self.pn_r0[k_t],
                          self.pn_on, self.pn_done, self.t_pn, self.miss)
             return
         keep = self.pn_rows

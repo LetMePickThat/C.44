@@ -1118,7 +1118,8 @@ class ScenarioTab(QWidget):
         return out
 
     def _launch_label(self, la: dict) -> str:
-        t, n, tgt = la.get("t_s", "?"), la.get("n", "?"), la.get("target", "?")
+        t, n = la.get("t_s", "?"), la.get("n", "?")
+        _src, tgt = scn.target_ref(la)
         t = f"{t:g}" if isinstance(t, (int, float)) else str(t)
         return f"Launch {t} s: {n} x RV -> {self._names().get(tgt, tgt)}"
 
