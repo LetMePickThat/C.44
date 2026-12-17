@@ -23,7 +23,7 @@ from PyQt5.QtWidgets import QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu, QSh
 from radar.rf import geometry as geo
 from ui import theme
 from ui.common import controls as uc
-from ui.common.main_window import GRID_RES_DEG, HEADER_STYLE, PRIMARY_STYLE
+from ui.common.look import GRID_RES_DEG, HEADER_STYLE, PRIMARY_STYLE
 from ui.common.scenario_tab import ScenarioTab
 
 TITLE = "Scenario Editor"
@@ -59,7 +59,7 @@ class ScenarioWindow(QMainWindow):
             header.setVisible(False)
             chrome.install_menu_bar(self, self.menu, lambda: uc.show_about(self, TITLE),   # (on top of the left
                                     place=lambda bar: setattr(self, "_column",                # column)
-                                                              chrome.keys_on_column(self.scenario._split, bar)))
+                                                              chrome.keys_on_column(self.scenario._split)))
         prop = self.scenario.primary_action()
         if prop is not None:
             prop.setStyleSheet(PRIMARY_STYLE)         # (in the status bar, status_widgets)
@@ -89,12 +89,19 @@ class ScenarioWindow(QMainWindow):
                          (QKeySequence("Ctrl+Shift+S"), "save_as")):
             QShortcut(key, self, activated=lambda c=cmd: getattr(self.scenario, c)())
         self.scenario.title_changed.connect(lambda name: (self.setWindowTitle(f"{TITLE} - {name}"),
+                                                          self._set_pause_loaded(name),
                                                           self.statusBar().clearMessage(),
                                                           self._hint is not None and self._hint.setVisible(False)))
         if self._hint is None:
             self.statusBar().showMessage("Create a scenario (New...) or open one (Open...) from the File menu")
         if path:
             self.scenario.open_path(path)
+
+    def _set_pause_loaded(self, name: str) -> None:
+        """The pause menu told the file's name (C1: no longer parsed from the window's title)."""
+        if theme.rationalised():
+            from ui.theme import chrome
+            chrome.set_loaded(self, name)
 
     def _fill_menu(self) -> None:
         """The scenario's files; before a file is created or opened, only New and Open (P1)."""

@@ -42,17 +42,24 @@ from infra.params import P
 from truth import geometry as sgeo
 from truth import propagate as prop
 from truth import scenario as scn
+from ui.common import camera_util as cu
+from ui.common.view3d import rgb as _rgb                 # (the one colour parser of the 3D views)
 from ui.theme import tokens as T
 
 NODE_PX = float(P.get("tool.display.sim_node_px"))                # px on screen, handles included (user)
 DV_RATE = float(P.get("tool.display.sim_node_dv_rate"))           # impulse: m/s per s at the handle's stop (user)
 ACCEL_RATE = float(P.get("tool.display.sim_node_accel_rate"))     # burn: m/s2 per s at the handle's stop (user)
 PREVIEW_STEP_S = float(P.get("tool.display.sim_node_preview_step_s"))   # RK4 step of the real-time path (D)
-RING_F, HANDLE_F, MARK_F = 0.15, 0.40, 0.08      # ring radius, handle's end, its marker's radius: x NODE_PX (D)
-PULL_F = 0.35                                    # a handle's stop: this x NODE_PX from its rest place (D)
-PICK_PAD_PX = 5.0                                # a press this near a marker or the ring takes it
-BACK_COS, BACK_DIM, BACK_SIZE = 0.2, 0.55, 0.7   # a handle pointing away from the camera (cos > this): darker, smaller
-TICK_MS = 30                                     # a held handle changes the value at this period
+RING_F = float(P.get("tool.display.sim_node_ring_f"))       # ring radius: x NODE_PX (D)
+HANDLE_F = float(P.get("tool.display.sim_node_handle_f"))   # handle's end: x NODE_PX (D)
+MARK_F = float(P.get("tool.display.sim_node_mark_f"))       # its marker's radius: x NODE_PX (D)
+PULL_F = float(P.get("tool.display.sim_node_pull_f"))       # a handle's stop: this x NODE_PX from its rest place (D)
+PICK_PAD_PX = float(P.get("tool.display.sim_node_pick_pad_px"))   # a press this near a marker or the ring takes it
+# a handle pointing away from the camera (cos > BACK_COS): darker (x BACK_DIM), smaller (x BACK_SIZE)
+BACK_COS = float(P.get("tool.display.sim_node_back_cos"))
+BACK_DIM = float(P.get("tool.display.sim_node_back_dim"))
+BACK_SIZE = float(P.get("tool.display.sim_node_back_size"))
+TICK_MS = int(P.get("tool.display.sim_node_tick_ms"))       # a held handle changes the value at this period
 RING_POINTS = 48
 HANDLE_COLOR = T.TEXT                            # U1 (user, 15 December 2026): the handles at rest, neutral
 HOT_COLOR = T.FOCUS                              # U1: the handle or ring hovered or dragged ("what I am changing")
@@ -60,11 +67,12 @@ RING_COLORS = {None: T.LINE_2, "draft": T.FOCUS, "caution": T.CAUTION}   # U2 / 
 LABEL_COLOR, LABEL_PX = T.DATA, T.VIEW_TEXT_PX   # U4: the data box (one colour per text actor: all in DATA)
 PREVIEW_COLOR, PREVIEW_WIDTH = T.FOCUS, 1.5      # U5: the approximate path, thin and dashed
 LINE_WIDTH = (3, 2)                              # U8: OWNSHIP's node, the others' (px, as their planned paths)
-BOX_RIGHT_F, BOX_UP_F = 0.55, 0.40               # the data box's top-left corner: x NODE_PX right of and above the centre
+BOX_RIGHT_F = float(P.get("tool.display.sim_node_box_right_f"))   # the data box's top-left corner: x NODE_PX right of
+BOX_UP_F = float(P.get("tool.display.sim_node_box_up_f"))         # and above the centre
 NAME = "dyn_node_"                               # its actors (the view's dynamic prefix: hidden when not drawn)
 
 
-ICON_SIGN = 0.5                                  # an icon's + or - half width: x its radius (D)
+ICON_SIGN = float(P.get("tool.display.sim_node_icon_sign"))   # an icon's + or - half width: x its radius (D)
 
 
 def _ring(r: float, n: int, start_deg: float = 90.0) -> np.ndarray:
@@ -86,11 +94,6 @@ def _icon(axis: int, plus: bool) -> List[np.ndarray]:
         inner = [np.array([[-c, 0.0], [c, 0.0]])] + ([np.array([[0.0, -c], [0.0, c]])] if plus else [])
         _ICONS[key] = [shape] + inner
     return _ICONS[key]
-
-
-def _rgb(hex_color: str) -> Tuple[int, int, int]:
-    h = hex_color.lstrip("#")
-    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 
 
 class NodeTool:
@@ -255,9 +258,9 @@ class NodeTool:
             return r
         tr, dur = self.v.truth, self.v.extent()
         out = np.empty_like(r)
-        for k, t in enumerate(ts):
-            rs = sgeo.states_at(tr, float(t))[0][0]
-            out[k] = (r[k] - rs) @ self.v._view_axes(float(min(t, dur)))
+        rs = sgeo.states_at_many(tr, ts, rows=[0])[0][:, 0]      # (the ship's places at every ts at once, to the bit
+        for k, t in enumerate(ts):                              # states_at's; the view's axes per instant: SimView's)
+            out[k] = (r[k] - rs[k]) @ self.v._view_axes(float(min(t, dur)))
         return out
 
     def _view_path(self, c: dict) -> np.ndarray:
@@ -334,15 +337,9 @@ class NodeTool:
         v = self.v
         q, axes = self._glyph
         cam = v.plotter.camera
-        pos = np.asarray(cam.GetPosition())
-        fwd = np.asarray(cam.GetDirectionOfProjection())
-        up = np.asarray(cam.GetViewUp(), float)
-        up = up - (up @ fwd) * fwd
-        up /= np.linalg.norm(up)
-        right = np.cross(fwd, up)
-        h_px = max(v.plotter.ren_win.GetSize()[1], 1)
+        pos, fwd, up, right = cu.camera_basis(cam)
         depth = max(float((q - pos) @ fwd), 1e-12)
-        wpp = depth * 2.0 * math.tan(math.radians(0.5 * cam.GetViewAngle())) / h_px   # world size of one pixel
+        wpp = depth * cu.world_per_px(v.plotter, cam)   # world size of one pixel
         px = NODE_PX * v.ui_scale
         ring_px, end_px, mark_px = RING_F * px, HANDLE_F * px, MARK_F * px
         ang = np.linspace(0.0, 2.0 * math.pi, RING_POINTS)
@@ -419,11 +416,8 @@ class NodeTool:
         return "\n".join(out)
 
     def _display(self, w: np.ndarray) -> Tuple[float, float]:
-        ren = self.v.plotter.renderer
-        ren.SetWorldPoint(float(w[0]), float(w[1]), float(w[2]), 1.0)
-        ren.WorldToDisplay()
-        x, y, _z = ren.GetDisplayPoint()
-        return x, y
+        x, y = cu.project(self.v.plotter.renderer, w)[0]
+        return float(x), float(y)
 
     # ------------------------------------------------------------------ the mouse
     def install(self, iren) -> None:
@@ -517,7 +511,11 @@ class NodeTool:
         rn, vn = c["node"]
         d_icrf = prop.pnr_matrix(rn, vn)[:, dr["axis"]] * delta
         d_own = prop.frame_matrix(m.get("frame", "rtn"), rn, vn, self.v.truth.body.equator()).T @ d_icrf   # in the manoeuvre's own frame
-        m[key] = [round(float(x), 4) for x in np.asarray(m.get(key, [0.0, 0.0, 0.0]), float) + d_own]
+        new = [round(float(x), 4) for x in np.asarray(m.get(key, [0.0, 0.0, 0.0]), float) + d_own]
+        old = m.get(key)
+        if old is not None and [float(x) for x in old] == new:   # (below the value's rounding: nothing changed, no
+            return                                               # edit, no redraw)
+        m[key] = new
         self._edited(False)
 
     def _edited(self, final: bool) -> None:
@@ -528,9 +526,27 @@ class NodeTool:
         cb = self.target["on_edit"] if self.target else None
         if cb is not None:
             cb(final)
-        if hasattr(self.v, "node_edited"):            # L5: the computation front told (at most 2/s)
-            self.v.node_edited(final)
-        self.v._draw_frame()
+        self.v.node_edited(final)                       # (SimView: the live preview told, at most 2/s)
+        if final:
+            self._frame_pending = False
+            self.v._draw_frame()
+        else:
+            self._frame_soon()
+
+    def _frame_soon(self) -> None:
+        """One frame drawn after the events of this turn of the event loop (audit 3, 17 December 2026: a drag along
+        the path and a held handle drew a whole frame at every mouse move and every tick); the edit's state is up to
+        date at once, only the drawing waits."""
+        if getattr(self, "_frame_pending", False):
+            return
+        self._frame_pending = True
+
+        def go() -> None:
+            if self._frame_pending:
+                self._frame_pending = False
+                if self.v.truth is not None and not getattr(self.v.plotter, "_closed", False):
+                    self.v._draw_frame()                # (not once the view is closed: its window is gone)
+        QTimer.singleShot(0, go)
 
     # ------------------------------------------------------------------ the node along its path
     def _base_path(self) -> Optional[dict]:
@@ -562,7 +578,7 @@ class NodeTool:
         """The time of the path's point nearest to the display point (x, y) (on its segments)."""
         if base is None or len(base["t"]) < 2:
             return None
-        d = np.array([self._display(p) for p in base["pts"]])
+        d = cu.project(self.v.plotter.renderer, base["pts"])   # (every point at once, audit 3: one per point before)
         a, b = d[:-1], d[1:]
         ab = b - a
         L2 = np.maximum(np.einsum("ij,ij->i", ab, ab), 1e-12)

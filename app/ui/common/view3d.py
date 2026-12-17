@@ -10,7 +10,8 @@ aligned with the Scenario Editor's, one component each, one behaviour to maintai
     title, options_grid), the "Recenter view" button (recenter_button) and the "UI size" control (UiSize);
   - the labels at 3D points that follow the UI size and are blanked behind the camera (Labels, apply_ui_scale);
   - the mouse rotation: a turntable on the right button about the view's vertical, the camera turning about the
-    scene's pivot, the left button left to picking (install_rotation; gui/scene_view.install_turntable, lock_pivot);
+    scene's pivot, the left button left to picking (install_rotation; ui/common/camera_util.install_turntable,
+    lock_pivot);
   - the objects' symbols (MIL-STD-2525C, tools/gen_symbols.py) as square billboards facing the camera, SYMBOL_PX on
     screen x the UI size, and the identity colours (symbol_path, symbol_texture, billboard, SymbolLayer;
     IDENTITY_COLORS, tool.display.identity_colors).
@@ -19,6 +20,7 @@ First user: ui/common/sim_view.py (the Scenario Editor, unchanged on screen); th
 """
 from __future__ import annotations
 
+import logging
 import math
 import os
 import weakref
@@ -33,27 +35,33 @@ from PyQt5.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButto
 from vtkmodules.util.numpy_support import numpy_to_vtk
 
 from infra.params import P
-from ui.common import scene_view as sv
+from ui.common import camera_util as cu
 from ui.common import sky as gsky
+from ui.theme import tokens as _tk
 
 BG_COLOR = "#000000"                              # background of the 3D views: the black of space (user, 29 October 2026)
-TEXT_COLOR = "#e6e6e6"
-MUTED_COLOR = "#9aa0aa"
+TEXT_COLOR = _tk.VIEW_TEXT
+MUTED_COLOR = _tk.VIEW_MUTED
 TURN_DEG_PX = float(P.get("tool.display.mouse_turn_deg_px"))   # mouse rotation (user)
 OPTION_COLUMNS = 2                                # the view's switches: two columns, one grid for its sections (user)
 PAIR_NAME = "optionPair"
 PAIR_PAD = 2                                      # px above and under the switches in a pair's frame
-OPTION_MARGIN = 5                                 # px left of every switch: a pair's frame fits in it, all aligned
+CLASSIC_OPTION_MARGIN = 5                         # px left of every switch (classic look): a pair's frame fits in it
+FALLBACK_DOT_PX = 8                               # px: an object without a symbol file, a plain dot (SimView's size)
 # "UI size" of the view's options (user, 29 October 2026): the icons and texts of the 3D view (symbols, the
 # selection's square, labels: ids, range and azimuth marks, sectors, axes, events, bodies) x one of these
-UI_SCALES = (0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0)
+UI_SCALES = tuple(float(x) for x in P.get("tool.display.view_ui_scales"))
 UI_SCALE_START = 1.0                              # (the sizes below: those of the former 150 %, user 30 October 2026)
 UI_BUTTON_PX = 28                                 # the width of the UI size's - and + buttons, px
 SYMBOL_ROOT = Path(__file__).resolve().parents[2] / "assets" / "symbols"  # one folder per set (user, 15 Dec 2026)
 SYMBOL_SETS = tuple(sorted(p.name for p in SYMBOL_ROOT.iterdir() if p.is_dir())) if SYMBOL_ROOT.is_dir() else ()
 _SYMBOL_SET = [str(P.get("tool.display.symbol_set"))]
-if SYMBOL_SETS and _SYMBOL_SET[0] not in SYMBOL_SETS:
-    raise ValueError(f"tool.display.symbol_set: one of {', '.join(SYMBOL_SETS)}")
+if _SYMBOL_SET[0] not in SYMBOL_SETS:
+    # (audit 3, 17 December 2026: a ValueError at import before, the whole application down) the set named by the
+    # parameter is missing: every symbol path None, the views draw plain markers instead, said once here
+    logging.getLogger(__name__).warning(
+        "symbol set %r missing under %s (sets found: %s): plain markers drawn instead of the tactical symbols "
+        "(tools/gen_symbols.py makes the sets)", _SYMBOL_SET[0], SYMBOL_ROOT, ", ".join(SYMBOL_SETS) or "none")
 
 
 def symbol_set() -> str:
@@ -70,13 +78,38 @@ def set_symbol_set(name: str) -> None:
 def symbol_dir() -> Path:
     """The folder of the set in use: <classification>_<class>.png."""
     return SYMBOL_ROOT / _SYMBOL_SET[0]
-SYMBOL_PX = 42                                    # px: a symbol on screen in the 3D views (user, 30 October 2026: 28 x 1.5)
+
+
+@lru_cache(maxsize=None)
+def _set_files(name: str) -> frozenset:
+    """The file names of a symbol set's folder, read once (audit 3, 17 December 2026: a stat per object and per frame
+    before; the sets only change with tools/gen_symbols.py, the application closed), compared as the file system does
+    (os.path.normcase: without case on Windows)."""
+    folder = SYMBOL_ROOT / name
+    try:
+        return frozenset(os.path.normcase(f) for f in os.listdir(folder))
+    except OSError:
+        return frozenset()
+
+
+def _symbol_file(file_name: str) -> Optional[str]:
+    """The path of file_name in the set in use, None when the set has no such file."""
+    name = _SYMBOL_SET[0]
+    if os.path.normcase(file_name) not in _set_files(name):
+        return None
+    return str(SYMBOL_ROOT / name / file_name)
+
+
+SYMBOL_PX = int(P.get("tool.display.view_symbol_px"))   # px: a symbol on screen in the 3D views (user, 30 October 2026:
+#   28 x 1.5)
 # the objects in the colour of their classification (user, 29 October 2026), the identity frames' colours of the
 # symbology (tools/gen_symbols.py), both read from tool.display.identity_colors
 IDENTITY_COLORS = dict(P.section("tool.display.identity_colors"))
 
 
+@lru_cache(maxsize=256)
 def rgb(hex_color: str) -> Tuple[int, int, int]:
+    """(r, g, b) 0-255 of "#rrggbb" (the one parser of the 3D views: view3d, sim_view, maneuver_node)."""
     h = hex_color.lstrip("#")
     return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 
@@ -116,9 +149,10 @@ class _KeepScale(QObject):
         return False
 
 
-MIN_RESIZE_PX = 50                 # (the first layout passes of a window: not a resize by the operator)
-MIN_VIEW_ANGLE_DEG, MAX_VIEW_ANGLE_DEG = 0.5, 170.0
-VIEW_ANGLE_DEG = 30.0              # the vertical field of view of the 3D views (VTK's default, kept: user 12 Dec 2026)
+MIN_RESIZE_PX = int(P.get("tool.display.view_resize_min_px"))   # (the first layout passes of a window: not a resize
+#   by the operator)
+VIEW_ANGLE_DEG = float(P.get("tool.display.view_angle_deg"))   # the vertical field of view of the 3D views (VTK's
+#   default, kept: user 12 Dec 2026)
 
 
 def reset_view_angle(cam) -> None:
@@ -147,43 +181,57 @@ def install_rotation(plotter, axis: Callable[[], Sequence[float]], on_click: Opt
     """The mouse rotation of both tools (user, 29 October 2026): right drag = turntable about the view's vertical
     axis(), TURN_DEG_PX per pixel, the camera turning about the scene's pivot; a right click without a drag calls
     on_click; the left button is left to picking."""
-    sv.lock_pivot(plotter)
-    sv.install_turntable(plotter, TURN_DEG_PX, button="right", axis=axis, on_click=on_click)
+    cu.lock_pivot(plotter)
+    cu.install_turntable(plotter, TURN_DEG_PX, button="right", axis=axis, on_click=on_click)
 
 
 # ----------------------------------------------------------------------------- options panel
+def mission_look() -> bool:
+    """The look of the options panel, read when a widget is built (audit 3, 17 December 2026: ui/theme set view3d's
+    module values PAIR_BOX, GRID_PACKED, OPTION_MARGIN and UiSize.COMPACT at apply time before): True once the
+    rationalised look is applied (ui.theme.apply; user, 13 December 2026: no box round a pair, the columns of keys
+    close together, flush with the titles, "UI SIZE" one key), False in the classic look or before apply."""
+    from ui import theme
+    return theme.look_applied()
+
+
+def option_margin() -> int:
+    """px left of every switch: 0 in the mission look (the keys flush with the view keys and the titles, user 13
+    December 2026), CLASSIC_OPTION_MARGIN else."""
+    return 0 if mission_look() else CLASSIC_OPTION_MARGIN
+
+
 def row(*widgets: QWidget) -> QWidget:
     """Widgets side by side on one line of the options."""
     w = QWidget()
     lay = QHBoxLayout(w)
-    lay.setContentsMargins(OPTION_MARGIN, 0, 0, 0)
+    lay.setContentsMargins(option_margin(), 0, 0, 0)
     for x in widgets:
         lay.addWidget(x)
     lay.addStretch(1)
     return w
 
 
-PAIR_BOX = True                   # a pair of settings framed (the classic look); ui/theme sets it off
-
-
 def pair(first: QWidget, off_label: QLabel, second: QWidget) -> Tuple[QFrame, QWidget, QWidget]:
     """Settings working as a pair, in a small frame over the whole line (user, 30 October 2026): (the frame, the
     widget of the first column, the one of the second), the two-way switch in line with that column's switches, the
     name of its off side before it."""
+    boxed = not mission_look()                              # (the mission look: no box, user 13 December 2026)
+    margin = option_margin()
     frame = QFrame()
     frame.setObjectName(PAIR_NAME)
-    if PAIR_BOX:                                            # (the mission look: no box, user 13 December 2026)
+    if boxed:
         frame.setStyleSheet(f"#{PAIR_NAME} {{ border: 1px solid {MUTED_COLOR}; border-radius: 3px; }}")
     frame.setAttribute(Qt.WA_TransparentForMouseEvents)     # (it lies over the switches)
     left = QWidget()
     lay = QHBoxLayout(left)
-    lay.setContentsMargins(OPTION_MARGIN, PAIR_PAD, 0, PAIR_PAD)
+    lay.setContentsMargins(margin, PAIR_PAD, 0, PAIR_PAD)
     lay.addWidget(first)
-    if not PAIR_BOX:                  # the mission look (user, 13 December 2026): the option's keys under the key they
+    if not boxed:                  # the mission look (user, 13 December 2026): the option's keys under the key they
         from PyQt5.QtWidgets import QVBoxLayout   # refine, in a box of its size
         cell = QWidget()
         col = QVBoxLayout(cell)
-        col.setContentsMargins(OPTION_MARGIN, 0, 0, PAIR_PAD)   # (no top pad: its key level with the line's
+        col.setContentsMargins(margin, 0, 0, PAIR_PAD)   # (no top pad: its key level with the line's
         #   other key, SKYBOX / CEL OBJS 1-2 px apart before: user 13 December 2026)
         col.setSpacing(0)
         col.addWidget(first, 0, Qt.AlignLeft)
@@ -197,7 +245,7 @@ def pair(first: QWidget, off_label: QLabel, second: QWidget) -> Tuple[QFrame, QW
     lay.addStretch(1)
     lay.addWidget(off_label)
     right = row(second)
-    right.layout().setContentsMargins(OPTION_MARGIN, PAIR_PAD, 0, PAIR_PAD)
+    right.layout().setContentsMargins(margin, PAIR_PAD, 0, PAIR_PAD)
     return frame, left, right
 
 
@@ -220,6 +268,7 @@ def options_grid(sections: Sequence[Tuple[QLabel, Sequence[Item]]], lead: Sequen
     first, (first, second): a widget or layout in the first column and a widget in the second (the view keys and
     Recenter view, user 13 December 2026: in the very columns of the options), second None: the first on the whole
     line."""
+    packed = mission_look()           # (the columns of keys close together, joined keys: user, 13 December 2026)
     grid = QGridLayout()
     grid.setContentsMargins(0, 0, 0, 0)
     grid.setVerticalSpacing(4)
@@ -238,11 +287,11 @@ def options_grid(sections: Sequence[Tuple[QLabel, Sequence[Item]]], lead: Sequen
         line += 1
         col = 0
         for w in ws:
-            if isinstance(w, tuple) and not PAIR_BOX:     # (joined keys: one cell, the option under its key)
+            if isinstance(w, tuple) and packed:     # (joined keys: one cell, the option under its key)
                 grid.addWidget(w[1], line, col, Qt.AlignLeft | Qt.AlignTop)
                 col = (col + 1) % OPTION_COLUMNS
                 line += 0 if col else 1
-            elif GRID_PACKED and isinstance(w, QWidget) and w.property("full_line"):   # (a field: its own line)
+            elif packed and isinstance(w, QWidget) and w.property("full_line"):   # (a field: its own line)
                 line += 1 if col else 0
                 col = 0
                 grid.addWidget(w, line, 0, 1, OPTION_COLUMNS, Qt.AlignLeft | Qt.AlignTop)
@@ -255,7 +304,7 @@ def options_grid(sections: Sequence[Tuple[QLabel, Sequence[Item]]], lead: Sequen
                 grid.addWidget(w[2], line, 1)
                 line += 1
             else:
-                if GRID_PACKED:                          # (each key at the top left of its cell: rows and columns
+                if packed:                               # (each key at the top left of its cell: rows and columns
                     grid.addWidget(w, line, col, Qt.AlignLeft | Qt.AlignTop)   # aligned, user 13 December 2026)
                 else:
                     grid.addWidget(w, line, col)
@@ -263,17 +312,14 @@ def options_grid(sections: Sequence[Tuple[QLabel, Sequence[Item]]], lead: Sequen
                 line += 0 if col else 1
         line += 1 if col else 0
     for col in range(OPTION_COLUMNS):
-        grid.setColumnStretch(col, 0 if GRID_PACKED else 1)
-    if GRID_PACKED:                   # the columns side by side, the room left after them (user, 13 December 2026)
+        grid.setColumnStretch(col, 0 if packed else 1)
+    if packed:                        # the columns side by side, the room left after them (user, 13 December 2026)
         grid.setHorizontalSpacing(8)
         grid.setColumnStretch(OPTION_COLUMNS, 1)
     return grid
 
 
-GRID_PACKED = False               # the mission look (ui/theme): the columns of keys close together
-
-
-def sub_field(text: str, field: QWidget, edge: str = "#6c7279") -> QWidget:
+def sub_field(text: str, field: QWidget, edge: str = _tk.LINE_2) -> QWidget:
     """A field under its key (user, 13 December 2026: DURATION under TRK TRLS), in a box of the key's size: its legend
     in the left half, its value in the right half (no arrows: typed or the wheel), in grey."""
     from ui.common import controls as uc
@@ -284,9 +330,8 @@ def sub_field(text: str, field: QWidget, edge: str = "#6c7279") -> QWidget:
     if isinstance(field, QAbstractSpinBox):
         field.setButtonSymbols(QAbstractSpinBox.NoButtons)
         field.setAlignment(Qt.AlignCenter)
-    from ui.theme import tokens as tk
     field.setStyleSheet(f"{type(field).__name__} {{ border: 1px solid {edge}; border-left: none; min-height: 0; "
-                        f"padding: 0; color: {tk.TEXT_2}; }}")    # (its value grey, not green: user 13 Dec 2026)
+                        f"padding: 0; color: {_tk.TEXT_2}; }}")    # (its value grey, not green: user 13 Dec 2026)
     strip = QWidget()
 
     def fit(strip_) -> None:                        # (at the standard key, again at each HMI SIZE)
@@ -300,31 +345,6 @@ def sub_field(text: str, field: QWidget, edge: str = "#6c7279") -> QWidget:
     lay.setSpacing(0)
     lay.addWidget(legend)
     lay.addWidget(field)
-    return strip
-
-
-def boxed_field(text: str, field: QWidget, edge: str = "#6c7279") -> QWidget:
-    """A legend in its box with its value field in another box joined to it, of the keys' height (user, 13 December
-    2026: DURATION)."""
-    from ui.common import controls as uc
-    legend = QLabel(text)
-    legend.setAlignment(Qt.AlignCenter)
-    legend.setStyleSheet(f"QLabel {{ border: 1px solid {edge}; padding: 0 8px; }}")
-    field.setStyleSheet(f"{type(field).__name__} {{ border: 1px solid {edge}; border-left: none; min-height: 0; }}")
-    strip = QWidget()
-
-    def fit(_strip) -> None:                        # (the standard key, user 13 December 2026; again at each HMI SIZE)
-        h = uc.std_key_size().height()
-        legend.setFixedSize(uc.std_width_for(legend.fontMetrics(), text), h)
-        field.setFixedHeight(h)
-    _on_hmi(strip, fit)
-    strip.setProperty("full_line", True)            # (options_grid: on a line of its own, not widening a column)
-    lay = QHBoxLayout(strip)
-    lay.setContentsMargins(OPTION_MARGIN, 0, 0, 0)
-    lay.setSpacing(0)
-    lay.addWidget(legend)
-    lay.addWidget(field)
-    lay.addStretch(1)
     return strip
 
 
@@ -366,13 +386,12 @@ class UiSize(QObject):
         self.label = QLabel()
         self.show()
 
-    EDGE = "#6c7279"                  # the frames' grey (ui/theme/tokens LINE_2)
-    COMPACT = False                   # the mission look (ui/theme): "UI SIZE" one key, + and - half keys, no percentage
-                                      # (user, 13 December 2026)
+    EDGE = _tk.LINE_2                 # the frames' grey
 
     def widget(self) -> QWidget:
-        """Its line of the options panel."""
-        if self.COMPACT:                  # one strip of the keys' height: the legend in its box, + and - joined
+        """Its line of the options panel (mission look: "UI SIZE" one key, + and - half keys, no percentage, user 13
+        December 2026)."""
+        if mission_look():                # one strip of the keys' height: the legend in its box, + and - joined
             self.label.setVisible(False)     # in square boxes (user, 13 December 2026)
             from PyQt5.QtWidgets import QHBoxLayout
             from ui.common import controls as uc
@@ -393,7 +412,7 @@ class UiSize(QObject):
                 h = uc.std_key_size().height()
                 legend.setFixedSize(uc.std_key_size().width(), h)
                 for b in (self.plus, self.minus):
-                    b.setFixedSize(uc.sub_key_w(b.fontMetrics()), h)
+                    b.setFixedSize(uc.sub_key_w(), h)
             _on_hmi(strip, fit)
             return strip
         return row(QLabel("UI size"), self.minus, self.label, self.plus)
@@ -419,6 +438,28 @@ def apply_ui_scale(plotter, scale: float) -> None:
 
 
 # ----------------------------------------------------------------------------- labels
+def _remove_callback(hub_ref, key: int) -> None:
+    hub = hub_ref()
+    if hub is not None:
+        hub.remove(key)
+
+
+def _before_render(owner, plotter, method: str) -> weakref.finalize:
+    """owner.method() before every render of the plotter's renderer (its render dispatcher, camera_util.render_hub),
+    through a weak reference; the callback removed when the finalizer returned is called (dispose) or the owner is
+    collected (audit 3, 17 December 2026: the observers of dead labels stayed, called at every render)."""
+    me = weakref.ref(owner)
+
+    def cb() -> None:
+        o = me()
+        if o is not None:
+            getattr(o, method)()
+    hub = cu.render_hub(plotter)
+    fin = weakref.finalize(owner, _remove_callback, weakref.ref(hub), hub.add(cb))
+    fin.atexit = False
+    return fin
+
+
 class Labels:
     """Text labels at 3D points, always on top (vtkLabeledDataMapper): one actor, its points and texts updated in
     place (pyvista's add_point_labels rebuilds its whole pipeline at each call)."""
@@ -463,8 +504,22 @@ class Labels:
         self._shown: Optional[np.ndarray] = None      # the labels written with their text (the others blank)
         # the mapper draws the points behind the camera too, mirrored onto the screen (user, 8 November 2026: data
         # boxes of bodies out of sight piled up in the sky): before each render, their texts blanked
-        me = weakref.ref(self)
-        plotter.renderer.AddObserver("StartEvent", lambda *_a: me() is not None and me()._cull())
+        self._observer = _before_render(self, plotter, "_cull")
+
+    def dispose(self) -> None:
+        """No longer used (idempotent): its render observer and its actor removed from the view."""
+        self._observer()
+        p = self._plotter()
+        if p is not None and self.actor is not None:
+            try:
+                p.remove_actor(self.actor, render=False)
+            except Exception:  # noqa: BLE001 -- a plotter being closed
+                pass
+            labs = getattr(p, "_ui_labels", None)
+            if labs is not None:
+                labs.discard(self)
+        if self.actor is not None:
+            self.actor.SetVisibility(False)
 
     def rescale(self) -> None:
         """The font at the plotter's UI size."""
@@ -523,8 +578,7 @@ def symbol_path(identity: str, cls: Optional[str], multi: bool = False) -> Optio
     """The symbol of a classification / characterisation couple (tools/gen_symbols.py), "ownship" for the ship,
     multi: its multitrack (doubled outline); None when its file is missing."""
     name = "ownship" if identity == "ownship" else f"{'multi_' if multi else ''}{identity}_{cls}"
-    path = symbol_dir() / f"{name}.png"
-    return str(path) if path.exists() else None
+    return _symbol_file(f"{name}.png")
 
 
 def track_class(track: dict, min_prob: float) -> Optional[str]:
@@ -546,8 +600,7 @@ def tactical_symbol_path(identity: str, cls: Optional[str], multi: bool = False)
         path = symbol_path(identity, cls, multi)
         if path is not None:
             return path
-    frame = symbol_dir() / f"frame_{identity}.png"
-    return str(frame) if frame.exists() else None
+    return _symbol_file(f"frame_{identity}.png")
 
 
 def track_symbol(track: dict, min_prob: float, multi: bool = False) -> Optional[str]:
@@ -566,14 +619,8 @@ def symbol_texture(path: str) -> pv.Texture:
 def billboard(plotter, q: np.ndarray, px: float) -> np.ndarray:
     """The four corners (4 n, 3) of a square of px on screen centred on each point of q (n, 3), facing the camera."""
     cam = plotter.camera
-    pos = np.asarray(cam.GetPosition())
-    fwd = np.asarray(cam.GetDirectionOfProjection())
-    up = np.asarray(cam.GetViewUp(), float)
-    up = up - (up @ fwd) * fwd
-    up /= np.linalg.norm(up)
-    right = np.cross(fwd, up)
-    h_px = max(plotter.ren_win.GetSize()[1], 1)
-    k = 2.0 * math.tan(math.radians(0.5 * cam.GetViewAngle())) / h_px * 0.5 * px
+    pos, fwd, up, right = cu.camera_basis(cam)
+    k = cu.world_per_px(plotter, cam) * 0.5 * px
     q = np.asarray(q, float)
     half = np.maximum((q - pos) @ fwd, 1e-12)[:, None] * k                 # world size of px / 2
     return np.stack([q - half * right - half * up, q + half * right - half * up,
@@ -581,57 +628,125 @@ def billboard(plotter, q: np.ndarray, px: float) -> np.ndarray:
 
 
 class SymbolLayer:
-    """Symbols at 3D points (the mission preparation's scenario objects; the Scenario Editor keeps its own placement,
-    on the same billboard): one textured mesh per symbol file, resized and turned toward the camera by place();
-    actor names start with prefix (the owner's visibility rules)."""
+    """Symbols at 3D points, one implementation for every 3D view (audit 3, 17 December 2026: the Player's and the
+    Scenario Editor's SimView had its own copy): one textured mesh per symbol file holding all its points' square
+    billboards, resized and turned toward the camera by place(); actor names prefix + the file's name.
+    corners(q): the four corners (4 n, 3) of the symbols at q (n, 3), by default billboard() at SYMBOL_PX x the
+    plotter's UI size (SimView: its own, pulled toward the camera and kept in front of the bodies). items: the dict
+    the entries [n, mesh, actor, q] are kept in (SimView: its dynamic actors, so its frame rules hide the unused
+    ones), the layer's own by default. on_new(actor, mesh): called on every new actor (SimView: the near-camera
+    precision). dot_size: the points without a symbol file drawn as dots of that size in the colours given to set()
+    (prefix + "dots"; 0: the caller draws them)."""
 
-    def __init__(self, plotter, prefix: str):
+    def __init__(self, plotter, prefix: str, corners: Optional[Callable[[np.ndarray], np.ndarray]] = None,
+                 items: Optional[Dict[str, list]] = None, on_new: Optional[Callable] = None, dot_size: float = 0.0):
         self.plotter, self.prefix = plotter, prefix
-        self._items: Dict[str, list] = {}           # name -> [n, mesh, actor, points]
+        self._corners = corners if corners is not None else (
+            lambda q: billboard(plotter, q, SYMBOL_PX * getattr(plotter, "_ui_scale", 1.0)))
+        self._items: Dict[str, list] = {} if items is None else items     # name -> [n, mesh, actor, q]
+        self._names: List[str] = []                 # the layer's own names in items, in order of creation
+        self._on_new = on_new
+        self._dot_size = float(dot_size)
+        self._visible = True
+        self.shown: List[str] = []                  # the names drawn by the last set()
+
+    def _entries(self) -> List[Tuple[str, list]]:
+        self._names = [n for n in self._names if n in self._items]     # (an owner may forget its actors: a clear)
+        return [(n, self._items[n]) for n in self._names]
 
     def names(self) -> List[str]:
-        return list(self._items)
+        return [n for n, _e in self._entries()]
 
-    def set(self, pts: np.ndarray, paths: List[Optional[str]]) -> None:
-        """The symbols of these points (a point without a symbol file: none)."""
+    def set(self, pts: np.ndarray, paths: List[Optional[str]], hide_others: bool = True,
+            dot_rgb: Optional[np.ndarray] = None) -> List[int]:
+        """The symbols of these points; returns the rows without a symbol file (drawn as dots when the layer has a
+        dot_size and dot_rgb (n, 3) 0-255 is given). hide_others: the layer's symbols of other files hidden (SimView
+        hides its unused actors itself at the end of a frame)."""
         pts = np.asarray(pts, float).reshape(-1, 3)
         groups: Dict[str, List[int]] = {}
+        missing: List[int] = []
         for n, path in enumerate(paths):
-            if path:
-                groups.setdefault(path, []).append(n)
-        px = SYMBOL_PX * getattr(self.plotter, "_ui_scale", 1.0)
-        for name in set(self._items) - {f"{self.prefix}{os.path.basename(p)}" for p in groups}:
-            self._items[name][2].SetVisibility(False)
-            self._items[name][3] = np.zeros((0, 3))
+            (groups.setdefault(path, []) if path else missing).append(n)
+        wanted = {f"{self.prefix}{os.path.basename(p)}": p for p in groups}
+        if hide_others:
+            for name, e in self._entries():
+                if name not in wanted:
+                    e[2].SetVisibility(False)
+                    e[3] = np.zeros((0, 3))
+        self.shown = []
         for path, rows in groups.items():
             name = f"{self.prefix}{os.path.basename(path)}"
             q = pts[rows]
-            corners = billboard(self.plotter, q, px)
+            corners = self._corners(q)
+            self.shown.append(name)
             e = self._items.get(name)
             if e is not None and e[0] == len(rows):
                 e[1].points = corners
                 e[1].Modified()
                 e[3] = q
+                e[2].SetVisibility(self._visible)
                 continue
+            if e is not None:
+                self.plotter.remove_actor(e[2], render=False)
             n = len(rows)
             faces = np.hstack([np.full((n, 1), 4), (4 * np.arange(n))[:, None] + np.arange(4)]).ravel()
             mesh = pv.PolyData(corners, faces=faces)
             mesh.active_texture_coordinates = np.tile([[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]], (n, 1))
             actor = self.plotter.add_mesh(mesh, texture=symbol_texture(path), lighting=False, name=name,
                                           render=False)
+            if self._on_new is not None:
+                self._on_new(actor, mesh)
+            actor.SetVisibility(self._visible)
             self._items[name] = [n, mesh, actor, q]
+            if name not in self._names:
+                self._names.append(name)
+        if self._dot_size > 0.0:
+            self._dots(pts[missing], None if dot_rgb is None else np.asarray(dot_rgb)[missing])
+        return missing
+
+    def _dots(self, q: np.ndarray, colours: Optional[np.ndarray]) -> None:
+        """The points without a symbol file (the symbol set missing: view3d's warning), plain dots."""
+        name = f"{self.prefix}dots"
+        if not len(q):
+            e = self._items.get(name)
+            if e is not None:
+                e[2].SetVisibility(False)
+                e[3] = np.zeros((0, 3))
+            return
+        cols = np.full((len(q), 3), 255, np.uint8) if colours is None else np.asarray(colours, np.uint8)
+        mesh = pv.PolyData(np.asarray(q, float))
+        mesh["rgb"] = cols
+        actor = self.plotter.add_mesh(mesh, scalars="rgb", rgb=True, point_size=self._dot_size,
+                                      render_points_as_spheres=True, lighting=False, name=name, render=False)
+        actor.SetVisibility(self._visible)
+        self._items[name] = [-1, mesh, actor, np.asarray(q, float)]     # (n -1: never placed as a billboard)
+        if name not in self._names:
+            self._names.append(name)
 
     def place(self) -> None:
-        """After a camera or UI size change: every symbol resized and turned toward the camera."""
-        px = SYMBOL_PX * getattr(self.plotter, "_ui_scale", 1.0)
-        for e in self._items.values():
-            if len(e[3]) and e[0] == len(e[3]):
-                e[1].points = billboard(self.plotter, e[3], px)
+        """After a camera or UI size change: every shown symbol resized and turned toward the camera (a hidden one
+        when shown again)."""
+        for _name, e in self._entries():
+            if len(e[3]) and e[0] == len(e[3]) and e[2].GetVisibility():
+                e[1].points = self._corners(e[3])
                 e[1].Modified()
 
     def set_visible(self, on: bool) -> None:
-        for e in self._items.values():
-            e[2].SetVisibility(bool(on) and len(e[3]) > 0)
+        self._visible = bool(on)
+        for _name, e in self._entries():
+            show = self._visible and len(e[3]) > 0
+            if show and not e[2].GetVisibility() and e[0] == len(e[3]):
+                e[1].points = self._corners(e[3])     # (not placed while hidden)
+                e[1].Modified()
+            e[2].SetVisibility(show)
+
+    def clear(self) -> None:
+        """Every actor of the layer taken away (Tools > Symbol set: their textures are the former set's)."""
+        for name, e in self._entries():
+            self.plotter.remove_actor(e[2], render=False)
+            self._items.pop(name, None)
+        self._names = []
+        self.shown = []
 
 
 def achieved_text(a: dict) -> str:
@@ -701,8 +816,20 @@ class InfoBox:
         self._actors: list = []
         self._lines: List[Tuple[str, str]] = []
         self.visible = True
-        me = weakref.ref(self)
-        plotter.renderer.AddObserver("StartEvent", lambda *_a: me() is not None and me()._place())
+        self._observer = _before_render(self, plotter, "_place")
+
+    def dispose(self) -> None:
+        """No longer used (idempotent): its render observer and its text actors removed from the view."""
+        self._observer()
+        p = self._plotter()
+        while self._actors:
+            a = self._actors.pop()
+            if p is not None:
+                try:                                  # (already gone: plotter.clear() before, or a closed plotter)
+                    p.renderer.RemoveViewProp(a)
+                except Exception:  # noqa: BLE001
+                    pass
+        self._lines = []
 
     def _size(self) -> int:
         p = self._plotter()
@@ -736,7 +863,7 @@ class InfoBox:
                 tp.SetFontFamilyToCourier()
             a.SetVisibility(self.visible)
         self._lines = list(lines)
-        p.render()
+        cu.render_hub(p).now()
 
     def set_visible(self, on: bool) -> None:
         self.visible = bool(on)
@@ -768,8 +895,15 @@ class LineLabels:
         self._plotter = weakref.ref(plotter)
         self._items: Dict[str, dict] = {}            # key -> {"pt", "lines": [(text, colour)], "actors", "visible"}
         self._selected: Optional[str] = None        # (5.5 E1: the selected volume's label framed)
-        me = weakref.ref(self)
-        plotter.renderer.AddObserver("StartEvent", lambda *_a: me() is not None and me()._place())
+        self._observer = _before_render(self, plotter, "_place")
+
+    def dispose(self) -> None:
+        """No longer used (idempotent): its render observer and its text actors removed from the view."""
+        self._observer()
+        try:
+            self.clear()
+        except Exception:  # noqa: BLE001 -- actors already removed by plotter.clear(), or a closed plotter
+            self._items.clear()
 
     def _size(self) -> int:
         p = self._plotter()
@@ -854,13 +988,12 @@ class LineLabels:
         cam = ren.GetActiveCamera()
         pos, fwd = np.asarray(cam.GetPosition(), float), np.asarray(cam.GetDirectionOfProjection(), float)
         line_h = self._size() * 1.3
-        for it in self._items.values():
-            front = float((it["pt"] - pos) @ fwd) > 0.0
-            show = it["visible"] and front
-            if show:
-                ren.SetWorldPoint(*it["pt"], 1.0)
-                ren.WorldToDisplay()
-                x, y, _z = ren.GetDisplayPoint()
+        items = list(self._items.values())
+        pts = np.array([it["pt"] for it in items], float).reshape(-1, 3)
+        front = (pts - pos) @ fwd > 0.0
+        xy = cu.project(ren, pts)                    # (every label's point at once: audit 3, one WorldToDisplay each)
+        for it, f, (x, y) in zip(items, front, xy):
+            show = bool(it["visible"] and f)
             for i, a in enumerate(it["actors"]):
                 a.SetVisibility(show)
                 if show:

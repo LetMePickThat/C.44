@@ -3,8 +3,9 @@
 """
 TOKENS -- the colours, fonts and sizes of the windows' chrome in the mission-software look (v2)
 (Documentation/game_ui/Rationalised_UI_spec.md, sections 4 and 11). One place to change them; the stylesheet (qss.py),
-the QPalette, the charts and the few inline styles of the tools are all built from these. The 3D views' own colours are
-not here: they belong to the views (sim_view, scene_view) and do not change with the look.
+the QPalette, the charts and the few inline styles of the tools are all built from these. The 3D views' own colours
+mostly stay in the views (sim_view, scene_view); the few shared ones are gathered at the end (VIEW_*, SKY_LINE, the
+RADAR STATUS schematic's BAR_TRACK / RF_*), and they do not change with the look either.
 
 v2 (the user, 13 December 2026: "too much like a computer application, not enough like mission software embedded in
 a ship"): a black display surface in a neutral grey bezel, as the reference displays (Orion, F-35, Virginia-class,
@@ -72,7 +73,6 @@ FONT_PT = 10.0            # body text
 KEY_PT = 10.0             # soft keys' legends (capitals)
 LEGEND_PT = 10.0          # panels' and sections' legends (capitals)
 MONO_PT = 10.0            # values
-TITLE_PT = 14.0           # the page's title (top band)
 # every text of the 3D views (data blocks of objects, plots and tracks, names, rings, marks, volume labels): one
 # size, the values' 10 pt in VTK's pixels at 96 dpi (user, 13 December 2026: the blocks were 11 to 16 px)
 VIEW_TEXT_PX = round(MONO_PT * 96.0 / 72.0)
@@ -81,13 +81,9 @@ VIEW_TEXT_PX = round(MONO_PT * 96.0 / 72.0)
 CONTROL_H = 24            # keys, boxes, combos
 RADIUS = 0                # square corners: no pills, no bubbles
 PAD_X = 3                 # a key's legend from its edges (3: 14 capitals in the standard key, user 13 Dec 2026)
-TITLE_H = 18              # a panel's title strip
 
 # the switches (ui/common/controls.Toggle): the off track (the on track keeps its view's colour, user 9.2-1)
 TOGGLE_OFF = "#3d4248"
-
-# the panels drawn over a 3D view (ui/common/controls.Overlay): (background, edge, text)
-OVERLAY = ("#050606", LINE_2, TEXT)
 
 # --------------------------------------------------------------------------------------------- charts (user 9.2-2)
 # the profile (RMP Profile tab) and the scheduler's timeline drawn on the display's black; their data colours are the
@@ -105,17 +101,6 @@ def rgb(hex_colour: str) -> tuple:
     h = hex_colour.lstrip("#")
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
-
-def contrast(a: str, b: str) -> float:
-    """WCAG contrast ratio of two colours."""
-    def lum(c):
-        out = []
-        for v in rgb(c):
-            s = v / 255.0
-            out.append(s / 12.92 if s <= 0.03928 else ((s + 0.055) / 1.055) ** 2.4)
-        return 0.2126 * out[0] + 0.7152 * out[1] + 0.0722 * out[2]
-    la, lb = sorted((lum(a), lum(b)), reverse=True)
-    return (la + 0.05) / (lb + 0.05)
 
 # ---- technical schematics of the ship (user, 13 December 2026): every fluid line drawn in its commodity's colour
 # ("Common Commodity Colors", the user's table); the coolant is drawn as water; "other" is the table's unnamed row
@@ -136,3 +121,12 @@ COMMODITY_COLORS = {
     "electric": "#E6C84A",             # electrical power lines (not in the user's table; D, 15 December 2026)
 }
 COOLANT_COLOR = COMMODITY_COLORS["water"]   # (the coolant drawn as water, user 13 December 2026)
+
+# ---- the 3D views' and the RADAR STATUS schematic's shared colours (audit 3, M4, 17 December 2026: gathered here from
+# the modules, same values; not changed by the look)
+VIEW_MUTED = "#9aa0aa"     # 3D views: muted frames and outlines (view3d.MUTED_COLOR, scene_view.FACE_OUTLINE_COLOR)
+VIEW_TEXT = "#e6e6e6"      # 3D views: light texts on the black of space (view3d.TEXT_COLOR; not TEXT, #e6e8ea)
+BAR_TRACK = "#15181b"      # RADAR STATUS: a bar's empty track (radar_schematic.C_TRACK)
+RF_S = "#2f9a62"           # RADAR STATUS: the S band's RF line (radar_schematic.C_RF_S, Schematic_colors.md)
+RF_KU = "#2f95aa"          # RADAR STATUS: the Ku band's RF line (radar_schematic.C_RF_KU)
+SKY_LINE = "#5b7bb0"       # star background: the constellation lines (sky.LINE_COLOR)

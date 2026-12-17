@@ -70,7 +70,7 @@ def _force_level(monkeypatch, level):
     """The CMS answers this level for every track (the radar consumes it)."""
     from cms import cms
     monkeypatch.setattr(cms.ProvisionalCMS, "evaluate",
-                        lambda self, t, reports: {r.tid: cms.Verdict(level) for r in reports})
+                        lambda self, t, reports, *_a: {r.tid: cms.Verdict(level) for r in reports})
 
 
 def test_target_tracked_within_its_sigmas_and_engines_equal(plan_s2, tmp_path):

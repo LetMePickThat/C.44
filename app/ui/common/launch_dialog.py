@@ -27,14 +27,11 @@ from __future__ import annotations
 
 from typing import List, Optional
 
-from PyQt5.QtCore import Qt, pyqtSignal
-from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel,
-                             QSpinBox, QVBoxLayout)
+from PyQt5.QtWidgets import QComboBox, QFormLayout, QLabel, QSpinBox
 
 from truth import cells as cl
 from truth import scenario as scn
-from ui.common.live_events_panel import _spin
-from ui.theme import tokens as T
+from ui.common.widgets import PlainEventDialog
 
 KIND = "launch"
 AUTO_BLOCK = scn.BLOCKS[0]    # "auto": the system picks the block (the dialog asks none, user 16 December 2026)
@@ -60,31 +57,22 @@ def rounds_left(sc: Optional[dict]) -> Optional[int]:
     return None if inv is None else cl.rounds_left(inv)
 
 
-class LaunchDialog(QDialog):
+class LaunchDialog(PlainEventDialog):
     """RVs launched by the ownship (DW-4 L2, RV-5). applied(kind, t_asked_s, item) at Apply."""
 
-    applied = pyqtSignal(str, float, dict)
-
-    def __init__(self, sc: Optional[dict], t_now, t_max: float, target: Optional[str] = None, parent=None,
+    def __init__(self, sc, t_now, t_max: float, target=None, parent=None,
                  tracks: Optional[List[tuple]] = None, track: Optional[int] = None, truth_on: bool = True):
-        """t_now: the instant shown (a callable read at Apply for "now", or a number); tracks: the live radar
-        tracks (shown name, tracker number) for the dialog's radar group; track: one of them preselected (a
-        track's right click); truth_on: the TRUTH view's key (the truth group offered only with it, RV-0.4);
-        target: a truth body (or a track reference {"source": "track", "id": n}) preselected."""
-        super().__init__(parent)
+        """sc: the run's scenario (its launches in), or a callable giving it (read again by refresh_rounds and at
+        Apply: the rounds left follow the launches made while the dialog is open); t_now: the instant shown (a
+        callable read at Apply for "now", or a number); tracks: the live radar tracks (shown name, tracker number)
+        for the dialog's radar group; track: one of them preselected (a track's right click); truth_on: the TRUTH
+        view's key (the truth group offered only with it, RV-0.4); target: a truth body (or a track reference
+        {"source": "track", "id": n}) preselected."""
+        super().__init__("Ownship: launch RVs", parent)   # (as the manoeuvre dialog: no title bar, its title inside)
         self._t_now = t_now if callable(t_now) else (lambda v=float(t_now): v)
+        self._sc = sc if callable(sc) else (lambda v=sc: v)
+        sc = self._sc_seen = self._sc()                  # (the scenario the rounds left were counted on)
         self.left = rounds_left(sc)
-        self.setWindowTitle("Ownship: launch RVs")
-        self.setModal(False)
-        self.setAttribute(Qt.WA_DeleteOnClose)
-        from ui.theme import chrome
-        chrome.plain_dialog(self)                        # (as the manoeuvre dialog: no title bar, its title inside)
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(12, 10, 12, 12)
-        head = QLabel(self.windowTitle().upper())
-        head.setAlignment(Qt.AlignCenter)
-        head.setStyleSheet(f"color: {T.TEXT_2}; background: transparent;")
-        lay.addWidget(head)
         f = QFormLayout()
         self.n = QSpinBox()
         self.n.setRange(1, max(1, self.left) if self.left is not None else N_MAX)
@@ -107,44 +95,47 @@ class LaunchDialog(QDialog):
             first = False
             for text, ref in items:
                 self.target.addItem(text, self._data(ref))
+        self.select(target, track)
+        f.addRow("Target", self.target)
+        f.addRow("Instant", self.instant_row(t_max, float(self._t_now())))
+        self.lay.addLayout(f)
+        self.finish()
+        if self.target.count() == 0:
+            self.status.setText("No target to aim at.")
+        if self.left == 0:
+            self.status.setText("VLS: no round left.")
+
+    def select(self, target=None, track: Optional[int] = None) -> bool:
+        """The target entry chosen: a track's number (track) or a truth body / track reference (target); nothing
+        when neither is given or the dialog does not offer it. True when one was chosen."""
         want = None
         if track is not None:
             want = self._data(("track", int(track)))
         elif target is not None:
             want = target if isinstance(target, str) else self._data(("track", target.get("id")))
-        if want is not None:
-            for i in range(self.target.count()):         # (findData's QVariant equality: a dict scanned by hand)
-                if self.target.itemData(i) == want:
-                    self.target.setCurrentIndex(i)
-                    break
-        f.addRow("Target", self.target)
-        when = QHBoxLayout()
-        self.now = QCheckBox("now")
-        self.now.setChecked(True)
-        self.t = _spin(0.0, t_max, float(self._t_now()), 1, "s")
-        self.t.setEnabled(False)
-        self.now.toggled.connect(lambda on: self.t.setEnabled(not on))
-        when.addWidget(self.now)
-        when.addWidget(self.t, 1)
-        f.addRow("Instant", when)
-        lay.addLayout(f)
-        note = QLabel("The instant played is the first truth step after what the radar has already judged.")
-        note.setWordWrap(True)
-        lay.addWidget(note)
-        self.status = QLabel("")
-        self.status.setWordWrap(True)
-        self.status.setStyleSheet(f"color: {T.CAUTION}")
-        lay.addWidget(self.status)
-        bb = QDialogButtonBox()
-        self.bt_apply = bb.addButton("Apply", QDialogButtonBox.AcceptRole)
-        self.bt_discard = bb.addButton("Discard", QDialogButtonBox.RejectRole)
-        bb.accepted.connect(self._apply)
-        bb.rejected.connect(self.reject)
-        lay.addWidget(bb)
-        if self.target.count() == 0:
-            self.status.setText("No target to aim at.")
+        if want is None:
+            return False
+        for i in range(self.target.count()):             # (findData's QVariant equality: a dict scanned by hand)
+            if self.target.itemData(i) == want:
+                self.target.setCurrentIndex(i)
+                return True
+        return False
+
+    def refresh_rounds(self) -> None:
+        """The rounds left counted again when the run's scenario changed since (a launch made while the dialog is
+        open: the live scenario replaced): the RVs' spin box's top, the count shown, the VLS message."""
+        sc = self._sc()
+        if sc is self._sc_seen:
+            return
+        self._sc_seen = sc
+        self.left = rounds_left(sc)
+        self.n.setMaximum(max(1, self.left) if self.left is not None else N_MAX)
+        self.rounds.setText("no inventory (no limit)" if self.left is None else f"{self.left}")
+        empty = "VLS: no round left."
         if self.left == 0:
-            self.status.setText("VLS: no round left.")
+            self.status.setText(empty)
+        elif self.status.text() == empty:
+            self.status.setText("")
 
     @staticmethod
     def _data(ref: tuple):
@@ -160,6 +151,7 @@ class LaunchDialog(QDialog):
                              "block": AUTO_BLOCK}     # (the system's block: user, 16 December 2026)
 
     def _apply(self) -> None:
+        self.refresh_rounds()                            # (the launches made since it opened)
         kind, t_req, item = self.values()
         if item["target"] is None:
             self.status.setText("Not applied: no target.")

@@ -26,14 +26,13 @@ from radar.plan import scheduler as sch
 from infra.params import P
 
 from . import tables as lt
-from .interface import Echo, Look, RadarInputs
+from .interface import C_KMPS, Echo, Look, RadarInputs
 from .plan import played as played_plan
 from .confirm import CONF_LOOK_ID0, ConfirmManager, cycle_of
 from .outcome import Detection, Outcome, dir_key, false_alarms_per_pointing, parse_plan_ref
 from .pointing import BANDS, Pointer
 from .schedule import Event, OnlineScheduler
 
-C_KMPS = 299792.458
 PLAY_STEP_S = float(P.get("tool.loop.play_step_s"))
 DEFAULT_SEED = int(P.get("tool.loop.seed"))
 

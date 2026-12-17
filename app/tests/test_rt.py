@@ -438,13 +438,13 @@ def test_rt6_player_checks_at_the_same_instants_as_headless(small_plan, tmp_path
     hp = _Rec()
     pl = RadarPlayer(lambda: fe.FastEngine(_fast_inputs(res), mission, seed=3, tables_path=tp))
     rp = lr.RealTimePlans(lambda t: {}, speed=1.0, hot=hp)
-    rp.period_s = 0.5                                 # (an update at every check)
+    rp.period_s, rp.min_spacing_s = 0.5, 0.0         # (an update at every check: no RT-PERF spacing)
     pl.set_planner(rp)
     for tgt in (0.37, 1.11, 1.9, 3.03):
         pl.advance_to(tgt)
     e = fe.FastEngine(_fast_inputs(res), mission, seed=3, tables_path=tp)
     rt = lr.RealTimePlans(lambda t: {}, speed=1.0, hot=hh)
-    rt.period_s = 0.5
+    rt.period_s, rt.min_spacing_s = 0.5, 0.0
     while e.t < 3.03 - 1e-9:
         t_c = rt.next_check(e.t)
         if t_c <= e.t + 1e-9:
@@ -657,6 +657,7 @@ def test_rt6b_player_and_headless_adopt_at_the_same_instants(small_plan, tmp_pat
     def planner(hot):
         rp = lr.RealTimePlans(lambda t: {}, speed=1.0, hot=hot)
         rp.period_s, rp.lag_wall_s, rp.lag_min_s = 0.5, 0.7, 0.5
+        rp.min_spacing_s = 0.0                        # (RT-PERF's spacing of the load / sky / period triggers: none)
         return rp
     hp, hh = _OffHot(), _OffHot()
     pl = RadarPlayer(lambda: fe.FastEngine(_fast_inputs(res), mission, seed=3, tables_path=tp))

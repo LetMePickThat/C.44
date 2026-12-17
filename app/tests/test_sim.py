@@ -1019,6 +1019,12 @@ def test_manoeuvre_node():
 
         def GetRepeatCount(self):
             return 0
+
+        def GetShiftKey(self):                          # (B1 box selection: the click reads the modifiers)
+            return 0
+
+        def GetControlKey(self):
+            return 0
     v._on_click(_Click(), None)
     assert node.target is None and ml.table.currentRow() == -1 and ml.form is None
     v.plotter.camera.Azimuth(10.0)                      # a camera change after: no former node drawn (no error)
@@ -1198,12 +1204,12 @@ def test_tactical_display_mode():
     assert [(c["ident"], c["cls"], len(c["k"])) for c in cl] == [("pending", "RV", 3)]
     v._used = set()
     dots = v._track_symbols(trs, p0)
-    assert not dots.any() and v._dyn[sv.DYN + "sym_multi_pending_RV.png"][0] == 1
-    assert v._dyn[sv.DYN + "sym_frame_hostile.png"][0] == 1 and v._lab[sv.DYN + "mt_n_pending"]._last == ["3"]
+    assert not dots.any() and v._dyn[sv.DYN + "sym_trk_multi_pending_RV.png"][0] == 1    # (tracks: tag "trk_")
+    assert v._dyn[sv.DYN + "sym_trk_frame_hostile.png"][0] == 1 and v._lab[sv.DYN + "mt_n_trk_pending"]._last == ["3"]
     v.cb_grouping.setChecked(False)
     v._used = set()
     dots = v._track_symbols(trs, p0)
-    assert not dots.any() and v._dyn[sv.DYN + "sym_pending_RV.png"][0] == 3
+    assert not dots.any() and v._dyn[sv.DYN + "sym_trk_pending_RV.png"][0] == 3
     v.plotter.close()
     app.processEvents()
 
@@ -1408,6 +1414,12 @@ def test_tree_and_view_selection():
 
             def GetRepeatCount(self):
                 return 0
+
+            def GetShiftKey(self):                      # (B1 box selection: the click reads the modifiers)
+                return 0
+
+            def GetControlKey(self):
+                return 0
         v._on_click(_C(), None)
     click("A")
     assert tab.tree.currentItem() is tab.n_obj.child(0) and v.selected == "A"
@@ -1458,6 +1470,12 @@ def test_manoeuvre_mark_selects_everywhere():
                 return tuple(xy)
 
             def GetRepeatCount(self):
+                return 0
+
+            def GetShiftKey(self):                      # (B1 box selection: the click reads the modifiers)
+                return 0
+
+            def GetControlKey(self):
                 return 0
         v._on_click(_C(), None)
         app.processEvents()
@@ -1843,7 +1861,8 @@ def test_sim_view_offscreen(tmp_path):
             iren.SetEventInformation(int(p0[0] + a * (p1[0] - p0[0])), int(p0[1] + a * (p1[1] - p0[1])), 0, 0)
             iren.InvokeEvent("MouseMoveEvent")
         iren.InvokeEvent(f"{button}ButtonReleaseEvent")
-        sv_.sv.flush_turn(v.plotter.iren.style)         # the glide's end at once
+        from ui.common import camera_util
+        camera_util.flush_turn(v.plotter.iren.style)    # the glide's end at once
     p_left = np.array(cam.GetPosition())
     drag((0.3 * w, 0.5 * h), (0.6 * w, 0.5 * h), "Left")    # a plain left drag leaves the camera alone
     assert np.allclose(cam.GetPosition(), p_left)
@@ -2114,6 +2133,8 @@ def test_track_trails_smoothed_and_decimated(monkeypatch):
             calls[0] += 1
             return np.eye(3)
     monkeypatch.setattr(sv.sgeo, "states_at", lambda tr, t: (np.zeros((1, 3)), None))
+    monkeypatch.setattr(sv.sgeo, "states_at_many", lambda tr, ts, rows=None: (np.zeros((len(ts), 1, 3)),
+                                                                              np.zeros((len(ts), 1, 3))))   # (OWNSHIP's row alone)
 
     class W:
         def __init__(self, v):
@@ -2394,8 +2415,7 @@ def test_scenario_tab_layout():
     assert tab.preview.info_panel.isAncestorOf(tab.preview.info)
     assert tab.preview.view_panel.isAncestorOf(tab.preview.view_buttons["ship"])            # the view's options under the Info
     assert tab.preview.side_panel.isAncestorOf(tab.preview.view_panel)
-    assert tab.primary_action() is None and not tab.preview.bt_prop.isEnabled()   # L5: no Propagate
-    assert tab.preview.bt_prop not in tab.preview.status_widgets()
+    assert tab.primary_action() is None and not hasattr(tab.preview, "bt_prop")   # L5: no Propagate (removed 17 Dec 2026)
     assert [c[0] for c in tab.file_commands()] == ["New...", "Open...", "Save", "Save as...", "Scenario properties...",
                                                    "Export mission at t...", "Record run...", "Open run..."]
     assert tab.status in tab.status_widgets() and tab.preview.progress in tab.status_widgets()

@@ -35,6 +35,7 @@ while the worker advances. Uses radar/loop/ and radar/ only (never sim/): the en
 """
 from __future__ import annotations
 
+import logging
 import math
 import threading
 import time
@@ -56,12 +57,12 @@ PACE_ALERT_FRAC = float(P.get("tool.loop.pace_alert_frac"))    # M4: x achieved 
 SPEEDS: Tuple[float, ...] = tuple(float(x) for x in P.get("tool.loop.play_speeds"))   # M13
 PLAYED_RR_WINDOW_S = float(P.get("tool.loop.played_rr_window_s"))   # the revisit played (user, 12 Dec 2026)
 PLAYED_RR_PCT = float(P.get("tool.loop.played_rr_percentile"))     # its "worst": a percentile, not the maximum
-RATE_WINDOW_S = 1.0          # M7: the per-face rates over the last this of scenario time
-TRACK_WINDOW_S = 60.0        # gap F: the track openings / losses per minute over the last this of scenario time
+RATE_WINDOW_S = float(P.get("tool.loop.rate_window_s"))     # M7: the per-face rates over the last this of scenario time
+TRACK_WINDOW_S = float(P.get("tool.loop.track_window_s"))   # gap F: track openings / losses per minute over this
 BEAM_MAX = int(P.get("tool.loop.beam_max_per_frame"))        # M20: beams of one frame at most (0: no cap)
-BEAM_KEEP_S = 10.0           # M20: the looks kept this long after their end (scenario time) for the frames to come
-RECENT_LOOKS_MAX = 64        # M18: the looks of a face whose sky noise is compared (user, 10 December 2026)
-PACE_WINDOW_S = 2.0          # x achieved measured over the last this of wall time
+BEAM_KEEP_S = float(P.get("tool.loop.beam_keep_s"))         # M20: the looks kept this long after their end (scenario time)
+RECENT_LOOKS_MAX = int(P.get("tool.loop.recent_looks_max"))  # M18: the looks of a face whose sky noise is compared
+PACE_WINDOW_S = float(P.get("tool.loop.pace_window_s"))     # x achieved measured over the last this of wall time
 _FACE_AX = [tuple(np.array(v, float) for v in opt.face_frame(p)) for p in opt.FACE_PHI]   # (n, e_u, e_v) per face
 
 
@@ -191,6 +192,8 @@ class RadarPlayer:
             if t0 > 0.0:
                 eng.start_at(t0)                        # (the tasks started before t0 dropped: no look judged)
             self._eng = eng
+            self._bound_engine(eng)
+            self._trk_due = None                             # (RT-PERF P1: a step's tracks not built yet: its t1)
             eng.cm.tm.link_up = self._dl_up                  # (DATALINK UP kept over a restart)
             self._gen = getattr(self, "_gen", 0) + 1         # (a tick under way stops at its next step)
             self._plots: Deque[Plot] = deque()
@@ -229,6 +232,33 @@ class RadarPlayer:
                 pl.reset()
                 pl.check(self._eng, float(self._eng.t), apply=self._hot_apply)
 
+    @staticmethod
+    def _bound_engine(eng) -> None:
+        """RT-PERF P1 and the endless play (17 December 2026): the engine's steps carry no tracks (the last step of a
+        tick builds them, _flush_tracks); its scheduler records no recharge pause, forgets the executed injected tasks'
+        labels and drops the slots no query reaches any more (radar/loop/fastsched.py). Nothing the radar decides
+        changes (the same looks, echoes, detections, tracks)."""
+        if hasattr(eng, "step_tracks"):
+            eng.step_tracks = False
+        s = getattr(eng, "sched", None)
+        if s is not None and hasattr(s, "bounded"):
+            s.record_pauses = False
+            s.bounded = True
+
+    def _flush_tracks(self) -> None:
+        """RT-PERF P1 (17 December 2026): the live tracks of the last step taken (TrackManager.snapshot at its end,
+        built here and not at every step: the same rows -- nothing touched the tracker since that step), kept and
+        exported. Called before anything else changes the engine after a step (a check of the planner, a hot update,
+        the end of a tick); the lock held."""
+        t1 = getattr(self, "_trk_due", None)
+        if t1 is None:
+            return
+        self._trk_due = None
+        self._tracks = list(self._eng.cm.tm.snapshot(t1))
+        out = getattr(self, "_out", None)
+        if out is not None:
+            out["tracks"] = self._tracks
+
     def judged_horizon(self) -> float:
         """RTT-5a (V7): the last instant of the truth the engine has judged: its scheduler is final up to the cycle
         k_c (k_c x q), the echoes of those looks read the truth up to lookahead_s later. A live event of the truth
@@ -264,6 +294,7 @@ class RadarPlayer:
             if not apply(eng, tid, value, kind):
                 return False
             self.operator.record(float(eng.t), int(tid), value, kind)
+            self._trk_due = None                         # (the step's tracks superseded by these)
             self._tracks = list(eng.cm.tm.snapshot(float(eng.t)))
             if getattr(self, "_out", None) is not None:
                 self._out["tracks"] = self._tracks
@@ -281,8 +312,10 @@ class RadarPlayer:
         pointings are the old plan's. The instant of the swap."""
         from .replan import swap_engine
         with self._lock:
+            self._flush_tracks()
             t = float(self._eng.t)
             self._eng = swap_engine(self._eng, plan, t, seed)
+            self._bound_engine(self._eng)
             self._looks.clear()
             self._recent.clear()
             self._shapes = None
@@ -297,6 +330,7 @@ class RadarPlayer:
         appended, their indices stay valid --, the revisit's memory of positions measured again from here. The
         engine's report."""
         with self._lock:
+            self._flush_tracks()
             rep = self._eng.hot_update(plan, mission_resolved, rows_of, handover, prepared)
             self._shapes = None
             p_t = plan.get("t_s")                     # (a plan of no instant, "t_s": None: the engine's present)
@@ -362,6 +396,7 @@ class RadarPlayer:
                     if t_c <= eng.t + 1e-9:
                         if hasattr(pl, "ready") and not pl.ready(float(eng.t), 0.0):
                             continue                     # (an update just asked and already due: waited for above)
+                        self._flush_tracks()             # (P1: the last step's tracks before the check)
                         pl.check(eng, float(t_c), apply=self._hot_apply)
                         if self._gen != gen:
                             return float(self._eng.t)
@@ -380,6 +415,8 @@ class RadarPlayer:
                     break
             time.sleep(0)                               # (a display waiting for the lock takes it here)
         with self._lock:
+            if self._gen == gen:
+                self._flush_tracks()                     # (P1: the tracks of the tick's last step)
             self._prune(self._eng.t)
             return float(self._eng.t)
 
@@ -397,10 +434,13 @@ class RadarPlayer:
             out, self._out = self._out, {"plots": [], "conf": [], "status": {}, "tracks": None}
             return out
 
-    def beams_started(self, t_a: float, t_b: float, n_max: int = BEAM_MAX):
+    def beams_started(self, t_a: float, t_b: float, n_max: int = BEAM_MAX, params: bool = False):
         """The search looks starting in (t_a, t_b] as beams (the latest n_max; 0: all), with their start and end:
         (base, directions, range km, face, t0, t1) in the format of beams_between; each look once over a play
-        cut into consecutive spans (the engine process sends them, the display selects its frame's)."""
+        cut into consecutive spans (the engine process sends them, the display selects its frame's). params
+        (RT-PERF P3, 17 December 2026): each beam as its few numbers instead, (face, du, dv, outline kind,
+        sub-aperture rank, (u, v) (n, 2), range km, t0, t1) (radar.loop.beams.polygons expands them: the same
+        polygons), the range stopped at a surface as here."""
         from . import beams as bm
         with self._lock:
             if self._shapes is None:
@@ -419,19 +459,27 @@ class RadarPlayer:
                     uvs.append(uv[sel] if uv is not None else self._eng.sched.p_uv[p[sel]])
             if not ps:
                 z = np.zeros(0)
+                if params:
+                    zi = np.zeros(0, np.int64)
+                    return zi, z, z, zi, zi, np.zeros((0, 2)), z, z, z
                 return (*self._shapes.shapes(np.zeros(0, np.int64), np.zeros(0, np.int64)), z, z)
             p, q, t0, t1, uv = (np.concatenate(ps), np.concatenate(qs), np.concatenate(t0s), np.concatenate(t1s),
                                 np.concatenate(uvs))
             if n_max and len(p) > n_max:
                 keep = np.argsort(t0, kind="stable")[-int(n_max):]
                 p, q, uv, t0, t1 = p[keep], q[keep], uv[keep], t0[keep], t1[keep]
-            base, d, rng, face = self._shapes.shapes(p, q, uv)
+            face, du, dv, kind, sub, uv, rng = self._shapes.params(p, q, uv)
             gr = getattr(self._eng, "ground", None)
+            d = None
+            if not params or (gr is not None and gr.active and len(rng)):
+                base, d = bm.polygons(face, du, dv, kind, sub, uv)
             if gr is not None and gr.active and len(rng):    # (drawn to the surface the look stops at, radar/loop/ground.py)
                 axis = d.mean(axis=1)
                 axis /= np.maximum(np.linalg.norm(axis, axis=1), 1e-12)[:, None]
                 guard = self._eng.p_guard[p] if hasattr(self._eng, "p_guard") else 0.0
                 rng = np.minimum(rng, gr.ranges(t0, axis, guard))
+            if params:
+                return face, du, dv, kind, sub, uv, rng, t0, t1
             return base, d, rng, face, t0, t1
 
     def _take(self, st) -> None:
@@ -458,8 +506,11 @@ class RadarPlayer:
         trs = getattr(st, "tracks", None)                 # gap F: the live tracks, the track events
         if trs is not None:
             self._tracks = list(trs)
+            self._trk_due = None
             if out is not None:
                 out["tracks"] = self._tracks
+        elif not getattr(self._eng, "step_tracks", True):  # (RT-PERF P1: built by _flush_tracks, if this step is
+            self._trk_due = float(st.t1_s)                 #  the last before anything else changes the engine)
         for e in getattr(st, "track_events", ()):
             self._trk_ev.append((float(e["t_s"]), str(e["event"])))
         self._link.push(getattr(st, "datalink", ()))     # (data link D2)
@@ -497,11 +548,13 @@ class RadarPlayer:
                                 uv))
             self._take_revisits(float(st.t1_s), lk_p, ts)
         if st.detections:
-            where = {int(lid): j for j, lid in enumerate(st.lk_id.tolist())}
+            lid = np.asarray(st.lk_id, np.int64)      # (RT-PERF P9: the look ids increase within a step: searched)
+            asc = len(lid) < 2 or bool((lid[1:] > lid[:-1]).all())
+            where = None if asc else {int(x): j for j, x in enumerate(lid.tolist())}
             for d in st.detections:
                 fa = d.echo_index < 0
                 c[2 if fa else 1, int(d.face)] += 1
-                lk = st.look_object(where[int(d.look_id)])
+                lk = st.look_object(int(np.searchsorted(lid, int(d.look_id))) if where is None else where[int(d.look_id)])
                 dm = getattr(d, "dir_meas", None)          # (user 13 Dec 2026: the measured direction, never Truth's)
                 u = np.asarray(dm, float) if dm is not None else detection_dir(lk.dir_ship, d.face, d.off_u_deg,
                                                                                  d.off_v_deg)
@@ -518,11 +571,19 @@ class RadarPlayer:
         if ev is not None:
             try:
                 self._load.take(self._eng, float(st.t1_s), ev)
-            except Exception as exc:                  # (a measure never stops the play)
-                self._load_err = str(exc)
+            except Exception as exc:  # noqa: BLE001 -- (a measure never stops the play; said once per run in the log)
+                if not getattr(self, "_load_said", False):
+                    self._load_said = True
+                    logging.getLogger(__name__).warning("RADAR STATUS load not measured: %s: %s",
+                                                        type(exc).__name__, exc)
         pl = getattr(self, "planner", None)
         if pl is not None:                              # (RT-6: the margin reuse's meter)
             pl.take(self._eng, st)
+        sch_ = getattr(self._eng, "sched", None)
+        if ev and getattr(sch_, "bounded", False) and "job" in ev:   # (endless play: the executed injected tasks'
+            jobs = np.asarray(ev["job"], np.int64)                    #  labels read by the meters above: forgotten)
+            if len(jobs):
+                sch_.forget_jobs(jobs[jobs >= 0].tolist())
 
     def _take_revisits(self, t1: float, lk_p: np.ndarray, ts: np.ndarray) -> None:
         """The intervals between two search looks on the same scan position within this step's looks."""

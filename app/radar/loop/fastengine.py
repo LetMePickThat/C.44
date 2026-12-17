@@ -126,9 +126,9 @@ class FastStep:
             dr, hp = tuple(float(x) for x in self.lk_dir[j]), float(self.lk_hpbw[j])
         else:
             dr, hp = s.p_dir_t[p], float(s.p_hpbw[p])
-        return Look(look_id=int(self.lk_id[j]), t_s=float(self.ev["t_s"][e]), face=int(self.ev["face"][e]),
-                    band=BANDS[int(self.ev["band"][e])], dir_ship=dr, freq_ghz=float(s.p_freq[p]),
-                    pol="V", waveform=s.p_ref[p], hpbw_deg=hp)
+        return Look.trusted(look_id=int(self.lk_id[j]), t_s=float(self.ev["t_s"][e]), face=int(self.ev["face"][e]),
+                            band=BANDS[int(self.ev["band"][e])], dir_ship=dr, freq_ghz=float(s.p_freq[p]),
+                            pol="V", waveform=s.p_ref[p], hpbw_deg=hp)
 
     @property
     def looks(self) -> List[Look]:
@@ -257,6 +257,10 @@ class FastEngine:
         self._conf_lid = CONF_LOOK_ID0
         self._out: Dict[str, list] = self._new_out()
         self._slot_arr = {b: None for b in BANDS}
+        # (RT-PERF P1, 17 December 2026) each step's tracks (TrackManager.snapshot at its end) built in the step: the
+        # headless run and the tests read them; the Player sets this False and builds the snapshot of the last step
+        # of a tick only (RadarPlayer._flush_tracks: the same rows, nothing of the radar changed by a snapshot)
+        self.step_tracks = True
 
     def _derive(self, res: dict, secs: Dict[str, dict], volume: Dict[str, tuple], fa: Dict[tuple, float],
                 live: Optional[np.ndarray] = None) -> None:
@@ -504,6 +508,8 @@ class FastEngine:
         return (lk, np.asarray(dirs, float)), conf, lost_n
 
     def _round(self, k_end: Optional[int] = None) -> None:
+        if self.sched.bounded:         # (endless play: the slots no query of this round or later can reach dropped)
+            self._prune_slots()
         k0, kh = self.k_c, self.k_c + self.chunk_k
         if k_end is not None:          # never judged past the step's last cycle (radar.loop.engine.Engine's bound)
             kh = min(kh, k_end)
@@ -582,9 +588,10 @@ class FastEngine:
             else:
                 r = int(rank[it])
                 p = int(P["p"][it])
-                lk = Look(look_id=self._lid + r, t_s=float(P["t"][it]), face=int(P["face"][it]),
-                          band=BANDS[int(P["band"][it])], dir_ship=tuple(float(x) for x in pdir[it]),
-                          freq_ghz=float(s.p_freq[p]), pol="V", waveform=s.p_ref[p], hpbw_deg=float(P["hp"][it]))
+                lk = Look.trusted(look_id=self._lid + r, t_s=float(P["t"][it]), face=int(P["face"][it]),
+                                  band=BANDS[int(P["band"][it])], dir_ship=tuple(float(x) for x in pdir[it]),
+                                  freq_ghz=float(s.p_freq[p]), pol="V", waveform=s.p_ref[p],
+                                  hpbw_deg=float(P["hp"][it]))
                 dets: List[Detection] = []
                 if cand[r]:
                     echoes = oracle(lk)
@@ -651,6 +658,18 @@ class FastEngine:
             for task in cm.flush(k_fin):
                 self.sched.inject(*task)
 
+    def _prune_slots(self) -> None:
+        """(Endless play, 17 December 2026) The scheduler's common slots ending before every instant still asked
+        dropped (FastScheduler.prune_slots): the eclipse and harmonic-slot queries are at or after the scheduler's
+        present (k_c, its bands' times), the pending looks' and stages' transmit instants (their echoes later)."""
+        s = self.sched
+        t_min = min(float(self.k_c * self.q), float(np.min(s.band_t)))
+        if len(self._pend["t"]):
+            t_min = min(t_min, float(np.min(self._pend["t"])))
+        if self._pconf:
+            t_min = min(t_min, min(float(c[1]) for c in self._pconf))
+        s.prune_slots(t_min)
+
     def advance(self, dt: float) -> FastStep:
         t0 = self.t
         t1 = t0 + float(dt)
@@ -684,7 +703,8 @@ class FastEngine:
         step.echoes = o["echoes"]
         step.detections = o["dets"]
         step.conf_looks, step.conf_echoes, step.confirm, step.conf_eclipsed = self.cm.drain()
-        step.tracks, step.track_events = self.cm.tm.snapshot(t1), self.cm.tm.drain()
+        step.tracks = self.cm.tm.snapshot(t1) if self.step_tracks else None
+        step.track_events = self.cm.tm.drain()
         step.track_hits = self.cm.tm.drain_hits()
         step.datalink = self.cm.tm.drain_link()
         step.rv_link = self.cm.tm.drain_rv()

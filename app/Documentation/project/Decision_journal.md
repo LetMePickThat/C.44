@@ -4973,3 +4973,52 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   +5.36 km/s at 135 s); the headless run gives the same pitch-over at 32.08 s. MODEL_VERSION 6.68.2. Seven targeted
   tests passed (feed freshness, launch-log engagement, merge/loss, lead history, played=headless feed, manoeuvring
   supplied target, lost-track self-destruction). The on-screen check remains for the user.
+
+### 17 December 2026 -- Player code audit and fixes (user: "Faire une analyse complète de tout le code du player", then "Tout corriger, via des sous-agents")
+- Audit by six read-only sub-agents (UI shell, sim_view, 3D rendering, live radar chain, truth / sim chain, dead code):
+  obsolete code, performance, correctness, structure; the truth / sim report is kept as
+  Documentation/Working_notes/audit_5_truth_sim.md (added by the user).
+- Fixes by sub-agents, each owning its files (first pass static only, second pass with named fast tests run one at a
+  time under a shared lock, user authorisation of 17 December 2026). The truth / sim fixes (audit_5) were stopped by an
+  API safeguard and are left to the user, by hand: RV guidance independent of thread timing (feed coverage), headless
+  side of the live-manoeuvre trigger (sim/radar_run.py, set_change_instants after each inject), Oracle.scoring off in
+  the Player, Singer vectorised if bit-equal, sky_at on bodies only, memory bounds of an endless play, constants
+  (cells, THIRD_BODY_STEP_S, _PLANET_J2 disagreeing with [sim.planets].j2), dead code.
+- Radar chain (bit-equal unless said): track snapshot built only for the last step of a tick; tracks cross to the
+  display as one float array plus the changed slow fields, beams as about 9 numbers per look (the display rebuilds the
+  same objects); truth lists built outside the lock; RV feed history kept raw, ship state once per instant;
+  live_pointings / revisit_keys / pointing loops vectorised; scheduler frames and dwells no longer used retired in
+  adopt (bit-equal checked on TEST_MOON_RV_MANOEUVRE over 140 s with the background sky off: dwells 141 179 -> 9 262);
+  memory bounds (jobs, slots, pauses in the Player only, look_info trimmed by half); workers started before the start
+  update. Behaviour changes (MODEL_VERSION 6.69.0): live manoeuvres and attitude events trigger the real-time model's
+  ship check; a failed ground-gate sky sample is retried and logged instead of cached as no surface; the world's RV
+  target supply set before its worker starts; ReuseMeter keyed on the scheduler generation (it was keyed on a
+  plan_gen nothing set: costs never refreshed after a hot update; looks -1.3 %, detections 752 -> 695 on the check
+  scenario). LiveLoad's cost cache refreshed after a hot update (RADAR STATUS loads). The display look-ahead re-taken
+  when new RV feed messages arrive (RVs guided on fresh data, self-destructs honoured). radar_layer: old shared-memory
+  readers released, t without side effects (pump()), non-blocking stop. The Player's model menu shows only the
+  real-time model.
+- Display: sim_view split into the ui/common/simview/ package (14 mixins, 7 helper modules; SimView API and every
+  imported name kept, bytecode of every moved function identical); grow_run incremental, caches keyed on the record's
+  generation, states_at on the rows needed; one SymbolLayer for the three views; one render dispatcher per plotter
+  (camera_util.render_hub); renderer-observer leaks closed (dispose); planet dots one persistent actor; symbol files
+  checked once per set; vtk_font no longer walks the scene every render; rotation tick 8 -> 16 ms with coalesced
+  renders; Info table and slider repaint cached; event filters test the event type first, Polish moved to the proxy
+  style; radar display reset on stop / seek / model change / new file; Saturn rings, untextured planet, track / truth
+  symbol name clash fixed; the Player no longer imports the Mission Preparation (ui/common/look.py, app_boot.py);
+  PlayerWindow.__init__ split; launch dialog preselection and live rounds count; one CalcWorker; dead lock code of the
+  Mission Preparation removed.
+- Dead code removed after whole-repo greps (sim_view workers and hidden Propagate button, 12 sector-mesh functions of
+  radar/rf/geometry.py, detection quantile helpers, calibration.lookup, optimizer._range_cached,
+  ConfirmManager.pending_cycles, unused imports); 49 orphan .pyc deleted; rt/library memory cache bounded (LRU 64).
+- radar_system.toml: 57 keys added, all equal to the former code literals except tool.display.mouse_turn_tick_ms 16
+  (was 8) and tool.display.sim.path_stride_regrow 1.25 (new); tool.display.sim_auto_max_cells removed (unused). Seven
+  keys went into [tool.loop] (value-stamped: stamped caches recompute): their move to a tool.display sub-section is a
+  pending user decision, as are perf_log (true kept), the stagger / hold keys without effect, P11, the drift meter,
+  legacy/, alarms_panel and the classic look.
+- Tests: named fast tests of every area passed, except test_sim.py::test_sim_view_offscreen (no terminal-guidance
+  event: t_pn_start_s not finite, truth side, left to the user); outdated tests fixed (test_hand_over_between_faces,
+  test_rt6b_player_and_headless_adopt_at_the_same_instants and the slow test_rt6_player_checks_at_the_same_instants_as_headless
+  spacing, fake clicks without GetShiftKey / GetControlKey, test_every_parameter_is_read_by_the_code imports). Found:
+  the default background sky makes radar runs differ from one run to the next (to investigate). All cached test cases
+  invalidated. On-screen checks by the user pending (scratchpad fix reports list them).

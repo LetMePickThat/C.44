@@ -48,8 +48,8 @@ def _one(app_name: str, state: str, out: str) -> None:
     sys.path.insert(0, APP)
     os.chdir(APP)
     from PyQt5.QtCore import QTimer, QPoint
-    from PyQt5.QtGui import QPainter, QPixmap
-    from PyQt5.QtWidgets import QApplication, QMenu
+    from PyQt5.QtGui import QPainter
+    from PyQt5.QtWidgets import QApplication
     app = QApplication(sys.argv)
     try:
         from ui import theme

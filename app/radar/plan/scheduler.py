@@ -46,6 +46,7 @@ HORIZON_MAX_S = P.get(_TS + "horizon_max_s")
 REVISIT_FLAG_FRAC = P.get("tool.scanorder.revisit_flag_frac")
 SEED = P.get(_TS + "seed")
 C = rm.C_MPS
+PRIO_CONFIRM = (2, 0)                  # P2: confirmation and track initiation (also radar/loop/confirm.py PRIO)
 
 
 def priority_of(sec: dict) -> Tuple[int, int]:
@@ -108,7 +109,7 @@ def _classes(k: int, mission: dict, res: dict, scans: Optional[Dict[str, Dict[in
         for b, key in (("S", "s_time_fraction"), ("Ku", "ku_time_fraction")):
             rho_c = float(conf.get(key, 0.0))
             if rho_c > 0 and rate > 0:
-                out[b].append(Klass((2, 0), f"confirmation {r['id']}", rho_c, rho_c / rate, "confirm", r["id"]))
+                out[b].append(Klass(PRIO_CONFIRM, f"confirmation {r['id']}", rho_c, rho_c / rate, "confirm", r["id"]))
         for i, at in enumerate(t.get("at", [])):
             tk = float(at.get("faces", {}).get(str(k), {}).get("ku_time_fraction", 0.0))
             init = float(at.get("init_tk", [0.0] * 4)[k])
@@ -116,7 +117,7 @@ def _classes(k: int, mission: dict, res: dict, scans: Optional[Dict[str, Dict[in
             if init > 0 and at.get("initiations_per_s"):
                 r_i = at["initiations_per_s"] * t["p_share"][k]
                 if r_i > 0:
-                    out["Ku"].append(Klass((2, 0), f"initiation {r['id']}/{i}", init, init / r_i, "init", r["id"]))
+                    out["Ku"].append(Klass(PRIO_CONFIRM, f"initiation {r['id']}/{i}", init, init / r_i, "init", r["id"]))
             upd = max(0.0, tk - init)
             if upd > 0 and n_tr > 0:
                 period = float(at["rr_s"])

@@ -519,7 +519,7 @@ def saturation(mission: dict, out: dict, assemble: Callable[[dict, List[dict]], 
     u0, u1 = utilisation(out, "continuous"), utilisation(out1, "continuous")
 
     def rise(s: str, k: int) -> Dict[str, float]:
-        (_s0, b0, a0), (_s1, b1, a1) = items[s], items1.get(s, items[s])
+        (_, b0, a0), (_, b1, a1) = items[s], items1.get(s, items[s])
         w0, w1 = _track_weights(b0, a0, k), _track_weights(b1, a1, k)
         return {n: max(0.0, w1[n] - w0[n]) for n in w0}
     cost: Dict[str, Dict[str, float]] = {}

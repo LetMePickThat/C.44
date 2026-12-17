@@ -32,7 +32,7 @@ Every value is in radar_system.toml [repointing] (rate and acceleration editable
 from __future__ import annotations
 
 import math
-from typing import Dict, List
+from typing import List
 
 try:
     from infra.params import P

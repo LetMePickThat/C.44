@@ -19,12 +19,11 @@ The result is the planner's, bit for bit, for the same sky and positions.
 """
 from __future__ import annotations
 
-from typing import Dict, List, Optional, Tuple
+from typing import List, Optional, Tuple
 
 import numpy as np
 
 from radar.plan import optimizer as mo
-from radar.rf import radar_model as rm
 from radar.rt.library import VolumeLibrary
 
 

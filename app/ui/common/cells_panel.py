@@ -4,9 +4,9 @@
 Cells panel (user, 13 December 2026; Documentation/game_ui/Cells_panel.md): the inventory of the ship's 256 launch cells (two K+ or four K each),
 two magazines side by side, drawn with QPainter in the mission-software look, in the Player's right column.
 
-Data: the scenario's "ship.cells" block (truth/cells.py), read by set_scenario; without it "NO VLS DATA". Nothing changes
-the cells during the play yet: set_state and set_count are the hooks of a later model. A click on a cell emits
-cellClicked(id); info_text(id) gives its Info rows.
+Data: the scenario's "ship.cells" block (truth/cells.py), read by set_scenario; without it "NO VLS DATA". During the
+play set_cells (DW-4 L8) gives the cells at the instant played (truth/cells.state_at: the launches up to it taken). A
+click on a cell emits cellClicked(id); info_text(id) gives its Info rows.
 """
 from __future__ import annotations
 
@@ -126,21 +126,6 @@ class CellsPanel(QWidget):
             self.cells = inv
             self.update()
 
-    def set_state(self, cell: str, state: str) -> None:
-        """Hook of a later model: a cell's state (truth/cells.STATES)."""
-        if state not in cells.STATES:
-            raise ValueError(f"cell state {state!r}")
-        if self.cells is not None:
-            self.cells[cell].state = state
-            self.update()
-
-    def set_count(self, cell: str, n: int) -> None:
-        """Hook of a later model: a cell's rounds, 0 to its places."""
-        if self.cells is not None:
-            c = self.cells[cell]
-            c.count = min(max(int(n), 0), c.places)
-            self.update()
-
     def info_text(self, cell: str) -> str:
         """The Info rows of a cell (label, tab, value per line)."""
         if self.cells is None:
@@ -238,12 +223,13 @@ class CellsPanel(QWidget):
         p.setPen(QColor(T.TEXT_2))                              # (legends: the HMI's legend grey)
         for col in cells.COLUMNS:                                  # column letters
             p.drawText(QRectF(pos[f"{col}1"][0], PAD, s, lh), Qt.AlignCenter, col)
+        label_w = self._label_w()                                  # (once per paint)
         for r in range(1, cells.ROWS + 1):                         # row numbers, left of each magazine
             for left in labels:
-                p.drawText(QRectF(left, top + pos[f"A{r}"][1], self._label_w(), s), Qt.AlignVCenter, str(r))
-        font = self._code_font(s)
+                p.drawText(QRectF(left, top + pos[f"A{r}"][1], label_w, s), Qt.AlignVCenter, str(r))
+        kfont = self._code_font(int(s // 2), "K+")                 # (the places' code: one size, computed once)
         for cid, (x, y) in pos.items():
-            self._draw_cell(p, self.cells[cid], x, top + y, s, font)
+            self._draw_cell(p, self.cells[cid], x, top + y, s, kfont)
         p.setFont(self.font())
         p.setPen(QColor(T.TEXT_2 if self._no_data else T.TEXT))
         y = top + grid_h + PAD
@@ -262,19 +248,19 @@ class CellsPanel(QWidget):
                 return font
         return None
 
-    def _draw_cell(self, p: QPainter, c: cells.Cell, x: int, y: int, s: int, font: Optional[QFont]) -> None:
+    def _draw_cell(self, p: QPainter, c: cells.Cell, x: int, y: int, s: int, kfont: Optional[QFont]) -> None:
         """A cell (user, 13 December 2026; places 16 December 2026): its places drawn apart, each green (its state's
         fill) with its code while it holds its round, empty once gone: boosted RVs ("K+") two halves side by side,
         stacked RVs ("K") four quadrants. "K+" and "K" in one size (the quadrant's). A cell's state other than loaded
         or empty is its next round's (the last place still loaded): only that place takes the state's colours, the
         cell stays a loaded cell. An emptied K+ half keeps its code greyed. Frames 1 px. (User, 16 December 2026, P5-P6)
-        The places of a launch in preparation (the cell's last c.preparing rounds) in amber, framed."""
+        The places of a launch in preparation (the cell's last c.preparing rounds) in amber, framed. kfont: the code's
+        font at the place's size (_code_font(s // 2), computed once per paint), None: too small to draw."""
         def frame(rx, ry, w, hh, colour):
             p.setPen(QPen(QColor(colour), 1, Qt.SolidLine, Qt.SquareCap, Qt.MiterJoin))
             p.setBrush(Qt.NoBrush)
             p.drawRect(QRectF(rx + 0.5, ry + 0.5, w - 1, hh - 1))
         h = s // 2                                           # (whole pixels: the places inside the cell)
-        kfont = self._code_font(int(h), "K+")
         if c.type is None:
             frame(x, y, s, s, LOOK[c.state][1])
             return

@@ -15,6 +15,7 @@ from typing import Optional
 
 import pyvista as pv
 
+from ui.common import camera_util as cu
 from ui.theme import tokens as T
 
 WIDTH_CHARS = 44            # the frame's width in characters of the notice's font (the widest state line)
@@ -31,7 +32,9 @@ def _rgb(colour: str) -> tuple:
 class ViewNotice:
     """The centre notice of one view's renderer (module docstring)."""
 
-    def __init__(self, renderer, font_px: int):
+    def __init__(self, renderer, font_px: int, plotter=None):
+        """renderer: the view's main renderer; plotter (given by SimView): its render dispatcher (camera_util.render_hub)
+        places the notice before each render, else an observer of the renderer's own (a renderer alone)."""
         from vtkmodules.vtkCommonCore import vtkPoints
         from vtkmodules.vtkCommonDataModel import vtkCellArray, vtkPolyData
         from vtkmodules.vtkRenderingCore import vtkActor2D, vtkPolyDataMapper2D, vtkTextActor
@@ -82,7 +85,10 @@ class ViewNotice:
         self._actors = (self._bg, self._fr, self._bo, self._bf, self._txt)
         for a in self._actors:
             renderer.AddViewProp(a)
-        renderer.AddObserver("StartEvent", lambda *_a: self._place())
+        if plotter is not None:                        # (the one render dispatcher of the view: fix C2 / B2, 17 Dec 2026)
+            cu.render_hub(plotter).add(self._place)
+        else:
+            renderer.AddObserver("StartEvent", lambda *_a: self._place())
         self.set("off")                                # (no file: the pause menu says WAITING FOR MISSION FILE)
 
     # ------------------------------------------------------------------------------------------------------------
@@ -163,5 +169,5 @@ def add_axes_marker(plotter) -> None:
             return
         state["size"] = (w, h)
         widget.SetViewport(0.0, 0.0, min(1.0, AXES_PX / w), min(1.0, AXES_PX / h))
-    plotter.renderer.AddObserver("StartEvent", fit)
+    cu.render_hub(plotter).add(fit)                   # (before each render of the main renderer: camera_util.render_hub)
     fit()

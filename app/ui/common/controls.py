@@ -2,24 +2,20 @@
 # -*- coding: utf-8 -*-
 """
 CONTROLS -- the commands of the window where they act (B14, user, 29 October 2026, replaces the ribbon B13): small
-tool buttons, a "Layers" drop-down of display toggles, and panels drawn over a 3D view (anchored to one of its
-corners, native windows so they stay above the OpenGL one).
+tool buttons, menu buttons, the standard key and its switches (Toggle), the Info table, the playback slider with its
+marks, the source badges and the tools' exit.
 """
 from __future__ import annotations
 
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
-from PyQt5.QtCore import QEvent, QObject, QRect, QSize, Qt
+from PyQt5.QtCore import QEvent, QEventLoop, QObject, QRect, QSize, Qt
 from PyQt5.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPalette, QPen
-from PyQt5.QtWidgets import (QAbstractScrollArea, QAbstractSpinBox, QApplication, QComboBox, QCheckBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QMenu, QMessageBox, QSlider,
-                             QSizePolicy, QStyle, QStyleOptionSlider, QTableWidget, QTableWidgetItem, QToolButton, QToolTip,
-                             QWidget, QWidgetAction)
+from PyQt5.QtWidgets import (QAbstractScrollArea, QAbstractSpinBox, QApplication, QComboBox, QCheckBox, QHBoxLayout,
+                             QHeaderView, QLabel, QMenu, QMessageBox, QSlider, QSizePolicy, QStyle, QStyleOptionSlider,
+                             QTableWidget, QTableWidgetItem, QToolButton, QToolTip, QWidget)
 
-OVERLAY_GAP = 8                                   # px between an overlay and the view's edges
-OVERLAY_STYLES = {                                # (background, edge, text) of an overlay on a dark / light view
-    "dark": ("#161d33", "#3a4566", "#e6e6e6"),
-    "light": ("#ffffff", "#c8c8c8", "#202020"),
-}
+from ui.theme import tokens as _T
 
 
 def std_icon(widget: QWidget, name: Optional[str]):
@@ -54,7 +50,8 @@ def confirm_discard(parent: QWidget, tool: str, modified: bool, save: Optional[C
     saves first (the action goes on only once saved: a save dialog cancelled stops it)."""
     if not modified:
         return True
-    buttons = (QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel) if save is not None else         (QMessageBox.Discard | QMessageBox.Cancel)
+    buttons = ((QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel) if save is not None else
+               (QMessageBox.Discard | QMessageBox.Cancel))
     box = QMessageBox(QMessageBox.Question, tool, f"Save the changes to the {tool.lower()}?", buttons, parent)
     box.setDefaultButton(QMessageBox.Save if save is not None else QMessageBox.Cancel)
     if save is not None:
@@ -150,34 +147,6 @@ def menu_button(text: str, menu: QMenu, icon: Optional[str] = None, tip: str = "
     return b
 
 
-def layers_menu(parent: QWidget, sections: Sequence[Tuple[Optional[str], Sequence[object]]]
-                ) -> Tuple[QMenu, Dict[object, QWidgetAction]]:
-    """The "Layers" menu: sections (title or None, items); an item is a widget (a check box, a labelled row: kept
-    open while it is used) or (text, slot) for a command. Returns the menu and the widget -> action map (to show or
-    hide an item)."""
-    menu = QMenu(parent)
-    acts: Dict[object, QWidgetAction] = {}
-    for title, items in sections:
-        if title:
-            menu.addSection(title)
-        elif not menu.isEmpty():
-            menu.addSeparator()
-        for it in items:
-            if isinstance(it, tuple):
-                text, slot = it
-                menu.addAction(text, slot)
-                continue
-            act = QWidgetAction(menu)
-            box = QWidget()
-            h = QHBoxLayout(box)
-            h.setContentsMargins(12, 2, 12, 2)
-            h.addWidget(it)
-            act.setDefaultWidget(box)
-            menu.addAction(act)
-            acts[it] = act
-    return menu, acts
-
-
 # the keys' short legends in the mission look (user, 13 December 2026: every key the same size, its legend in capitals,
 # condensed; the full text in its tooltip). [D] proposals except "KU PLTS" and "RDR VLMS" (user's examples).
 KEY_LEGENDS = {
@@ -198,22 +167,29 @@ KEY_LEGENDS = {
     "planned trajectory": "PLN TRAJ", "all orbits": "ALL ORBS", "global": "GLOBAL", "sphere": "SPHERE",
     "range gauge": "RNG GAUGE",
 }
-KEY_CHARS = 14                         # every key's legend cut to this many characters
 # The standard key (user, 13 December 2026): the size of the view keys, every button of the mission look at it; a
-# sub-option key (PART / FULL, + / -) half its width; a longer legend widens a button by half keys (the grid kept)
-STD_KEY_CHARS = 14
+# sub-option key (PART / FULL, + / -) half its width; a longer legend widens a button by half keys (the grid kept).
+# Its width holds KEY_CHARS capitals, and every key's legend is cut to as many.
+KEY_CHARS = 14
+_STD_KEY: List[QSize] = []             # the standard key's size, kept until the application's font changes
 
 
-def std_key_size(_fm=None) -> QSize:
+def std_key_size() -> QSize:
     """px: the standard key (width, height), from the application's font (the same everywhere, whatever the font of
-    the widget asking)."""
-    from PyQt5.QtGui import QFontMetrics
-    from PyQt5.QtWidgets import QApplication
-    fm = QFontMetrics(QApplication.font())
-    return QSize(fm.horizontalAdvance("M" * STD_KEY_CHARS) + 8, fm.height() + 8)
+    the widget asking). Computed once, again after std_key_changed() (the theme calls it when HMI SIZE sets the
+    application's font)."""
+    if not _STD_KEY:
+        fm = QFontMetrics(QApplication.font())
+        _STD_KEY.append(QSize(fm.horizontalAdvance("M" * KEY_CHARS) + 8, fm.height() + 8))
+    return QSize(_STD_KEY[0])
 
 
-def sub_key_w(_fm=None) -> int:
+def std_key_changed() -> None:
+    """The application's font changed (ui/theme._set_fonts): the standard key measured again at its next use."""
+    _STD_KEY.clear()
+
+
+def sub_key_w() -> int:
     """px: a sub-option key, half the standard key."""
     return (std_key_size().width() + 1) // 2
 
@@ -274,7 +250,7 @@ class Toggle(QCheckBox):
         fm = self.fontMetrics()
         if self.BUTTON:
             w = self._key_w()
-            return QSize(w, std_key_size(fm).height())    # (a pair: two half keys in one key's box)
+            return QSize(w, std_key_size().height())      # (a pair: two half keys in one key's box)
         return QSize(self._off_w() + self.TRACK_W + self.GAP + fm.horizontalAdvance(self.text()) + 2,
                      max(self.TRACK_H, fm.height()) + 4)
 
@@ -312,10 +288,10 @@ class Toggle(QCheckBox):
         return std_key_size().width() * (2 if self.main_pair else 1)
 
     # the key's states, as the view keys Truth / Radar / Both (user, 13 December 2026): off dark in a grey frame, on
-    # dark green in a light green frame (ui/theme sets them; these are its values)
-    KEY_OFF, KEY_OFF_EDGE = "#000000", "#6c7279"
-    KEY_ON, KEY_ON_EDGE = "#17542d", "#3fd581"
-    KEY_TEXT, KEY_TEXT_OFF = "#e6e8ea", "#5b6066"
+    # dark green in a light green frame (the mission look's tokens, ui/theme/tokens.py)
+    KEY_OFF, KEY_OFF_EDGE = _T.SURFACE, _T.LINE_2
+    KEY_ON, KEY_ON_EDGE = _T.SELECT_FILL, _T.SELECT
+    KEY_TEXT, KEY_TEXT_OFF = _T.TEXT, _T.TEXT_3
     # a key refining the key it is joined to (PART / FULL, user 13 December 2026): lit in steel blue, not green
     SUB_ON, SUB_ON_EDGE = "#1a3d5c", "#5fa8e8"
 
@@ -440,6 +416,9 @@ class InfoTable(QTableWidget):
     def __init__(self, parent: Optional[QWidget] = None):
         super().__init__(0, 2, parent)
         self._text, self._placeholder = "", ""
+        self._grey = False                                        # the rows hold the placeholder (greyed)
+        self._icons: Dict[str, QIcon] = {}                        # set_icon's icons, one per file
+        self._icon_on: Optional[tuple] = None                     # (path, item) the icon was last given to
         self.horizontalHeader().hide()
         self.verticalHeader().hide()
         self.setShowGrid(False)
@@ -465,37 +444,65 @@ class InfoTable(QTableWidget):
             self._fit_rows()
             for i in range(self.rowCount()):
                 self.setRowHeight(i, self.verticalHeader().defaultSectionSize())
+            self._icon_on = None                                  # (the icon's row height given again by set_icon)
 
     def setPlaceholderText(self, text: str) -> None:
         self._placeholder = text
         if not self._text:
-            self.setPlainText("")
+            self._fill("")
 
     def toPlainText(self) -> str:
         return self._text
 
     def setPlainText(self, text: str) -> None:
+        """The rows from text (called at every frame by the 3D view's Info: nothing done when the text is unchanged;
+        else only the cells whose text changed are set again, the rows added or taken away at the end)."""
+        if text == self._text and self.rowCount() > 0:
+            return
+        self._fill(text)
+
+    def _fill(self, text: str) -> None:
         self._text = text
         rows = [ln.split("\t", 1) for ln in text.splitlines()] if text else [["", self._placeholder]]
-        self.setRowCount(len(rows))
+        if self.rowCount() != len(rows):
+            self.setRowCount(len(rows))
+        grey = not text
+        regrey = grey != self._grey
+        self._grey = grey
         for i, r in enumerate(rows):
             for j, t in enumerate((r + [""])[:2]):
-                it = QTableWidgetItem(t)
-                if not text:
-                    it.setForeground(QColor(self.PLACEHOLDER_COLOR))
-                self.setItem(i, j, it)
+                it = self.item(i, j)
+                if it is None:
+                    it = QTableWidgetItem(t)
+                    if grey:
+                        it.setForeground(QColor(self.PLACEHOLDER_COLOR))
+                    self.setItem(i, j, it)
+                    continue
+                if it.text() != t:
+                    it.setText(t)
+                if regrey:                                        # (placeholder <-> rows: the grey set or taken off)
+                    it.setData(Qt.ForegroundRole, QColor(self.PLACEHOLDER_COLOR) if grey else None)
 
     def set_icon(self, path: Optional[str], px: int = 32) -> None:
-        """An icon (the object's symbol) beside the value of the first row; None: no icon."""
+        """An icon (the object's symbol) beside the value of the first row; None: no icon. Called at every frame:
+        nothing done when the first row's value cell already shows it; one QIcon per file, kept."""
         if self.rowCount() == 0 or self.item(0, 1) is None:
             return
+        item = self.item(0, 1)
+        want = (path or None, px)
+        if self._icon_on is not None and self._icon_on[0] == want and self._icon_on[1] is item:
+            return
         if path:
+            icon = self._icons.get(path)
+            if icon is None:
+                icon = self._icons[path] = QIcon(path)
             self.setIconSize(QSize(px, px))
-            self.item(0, 1).setIcon(QIcon(path))
+            item.setIcon(icon)
             self.setRowHeight(0, max(px + 4, self.verticalHeader().defaultSectionSize()))
         else:
-            self.item(0, 1).setIcon(QIcon())
+            item.setIcon(QIcon())
             self.setRowHeight(0, self.verticalHeader().defaultSectionSize())
+        self._icon_on = (want, item)
 
     def needed_width(self, lines: Sequence[str]) -> int:
         """px: the box's width that shows these lines (label TAB value) whole, with its scroll bar."""
@@ -520,6 +527,7 @@ class MarkedSlider(QSlider):
         super().__init__(Qt.Horizontal, parent)
         self._marks: List[Tuple[int, str]] = []
         self._groups: dict = {}                       # group -> (colour, marks): the events, the plan changes
+        self._placed: Optional[tuple] = None          # (key, x per group's marks, clusters): _layout's cache
         self.setMouseTracking(True)
 
     def set_marks(self, marks: Sequence[Tuple[int, str]], group: str = "events",
@@ -527,6 +535,7 @@ class MarkedSlider(QSlider):
         """The marks of a group (the events by default; another group, e.g. the plan changes, in its colour)."""
         self._groups[group] = (color or self.MARK_COLOR, sorted((int(v), t) for v, t in marks))
         self._marks = sorted(m for _c, ms in self._groups.values() for m in ms)
+        self._placed = None
         self.update()
 
     def _groove(self) -> Tuple[int, int]:
@@ -542,16 +551,33 @@ class MarkedSlider(QSlider):
         span = max(self.maximum() - self.minimum(), 1)
         return x0 + (v - self.minimum()) / span * (x1 - x0)
 
+    def _layout(self) -> tuple:
+        """(x of each group's marks in group order, clusters): the groove asked once, kept while the slider's size,
+        range and marks stay (set_marks, a style or font change forget it)."""
+        key = (self.width(), self.height(), self.minimum(), self.maximum())
+        if self._placed is None or self._placed[0] != key:
+            x0, x1 = self._groove()
+            lo = self.minimum()
+            span = max(self.maximum() - lo, 1)
+            xs = [[x0 + (v - lo) / span * (x1 - x0) for v, _t in ms] for _c, ms in self._groups.values()]
+            out: List[Tuple[float, int, List[str]]] = []
+            for v, t in self._marks:
+                x = x0 + (v - lo) / span * (x1 - x0)
+                if out and x - out[-1][0] <= self.MARK_PX:
+                    out[-1][2].append(t)
+                else:
+                    out.append((x, v, [t]))
+            self._placed = (key, xs, out)
+        return self._placed[1], self._placed[2]
+
     def _clusters(self) -> List[Tuple[float, int, List[str]]]:
         """(x, first value, texts) of the marks, those within MARK_PX merged."""
-        out: List[Tuple[float, int, List[str]]] = []
-        for v, t in self._marks:
-            x = self._x(v)
-            if out and x - out[-1][0] <= self.MARK_PX:
-                out[-1][2].append(t)
-            else:
-                out.append((x, v, [t]))
-        return out
+        return self._layout()[1]
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() in (QEvent.StyleChange, QEvent.FontChange):   # (the groove's ends may move)
+            self._placed = None
 
     def _near(self, x: float):
         best = None
@@ -566,10 +592,10 @@ class MarkedSlider(QSlider):
             return
         p = QPainter(self)
         h = self.height()
-        for col, ms in self._groups.values():         # (each group in its colour; the balloons merge them)
+        xs, _clusters = self._layout()
+        for (col, _ms), gx in zip(self._groups.values(), xs):   # (each group in its colour; the balloons merge them)
             p.setPen(QPen(col, 2))
-            for v, _t in ms:
-                x = self._x(v)
+            for x in gx:
                 p.drawLine(int(round(x)), 1, int(round(x)), h - 2)
 
     def mouseMoveEvent(self, event) -> None:
@@ -592,52 +618,6 @@ class MarkedSlider(QSlider):
             self.setValue(c[1])
 
 
-class Overlay(QFrame):
-    """A panel over a 3D view, in one of its corners ("top_right", "top_left", "bottom_right", "bottom_left"),
-    following the view's size; host: the widget the view lies in (the panel's parent)."""
-
-    def __init__(self, host: QWidget, view: QWidget, corner: str = "top_right", theme: str = "dark"):
-        super().__init__(host)
-        self.view, self.corner = view, corner
-        bg, edge, text = OVERLAY_STYLES[theme]
-        self.setObjectName("overlay")
-        self.setAttribute(Qt.WA_NativeWindow)              # stays above the native OpenGL window
-        self.setStyleSheet(f"#overlay {{background: {bg}; border: 1px solid {edge}; border-radius: 4px}}"
-                           f" #overlay QLabel, #overlay QCheckBox, #overlay QToolButton {{color: {text}}}")
-        self.row = QHBoxLayout(self)
-        self.row.setContentsMargins(6, 3, 6, 3)
-        self.row.setSpacing(6)
-        self._filter = _Follow(self)
-        view.installEventFilter(self._filter)
-
-    def add(self, w: QWidget) -> QWidget:
-        self.row.addWidget(w)
-        return w
-
-    def place(self) -> None:
-        self.adjustSize()
-        v = self.view
-        right, bottom = "right" in self.corner, "bottom" in self.corner
-        p = v.mapTo(self.parentWidget(), v.rect().topLeft())
-        x = p.x() + (v.width() - self.width() - OVERLAY_GAP if right else OVERLAY_GAP)
-        y = p.y() + (v.height() - self.height() - OVERLAY_GAP if bottom else OVERLAY_GAP)
-        self.move(x, y)
-        self.raise_()
-
-
-class _Follow(QObject):
-    """Places its overlay again when the view is resized, moved or shown."""
-
-    def __init__(self, overlay: Overlay):
-        super().__init__(overlay)
-        self.overlay = overlay
-
-    def eventFilter(self, obj, event) -> bool:
-        if event.type() in (QEvent.Resize, QEvent.Move, QEvent.Show):
-            self.overlay.place()
-        return False
-
-
 # ----------------------------------------------------------------------------- U3: where the figures come from
 SOURCE_STYLES = {                       # (user, 11 November 2026: estimates and exact results told apart at a glance)
     "estimate": ("ESTIMATE", "#6b7280"),                     # fast estimate, not recalibrated
@@ -650,8 +630,8 @@ SOURCE_STYLES = {                       # (user, 11 November 2026: estimates and
     "light": ("RULES LIGHT PLAN", "#6a7a2f"),                       # LIGHT planner (Rule_planner_specification.md section 8)
     "light_outdated": ("RULES LIGHT PLAN · OUTDATED", "#a8432f"),
     "obsolete": ("OBSOLETE ESTIMATE - RERUN", "#a8432f"),  # volumes edited, the estimate held (click: rerun)
-    "paused": ("ESTIMATE PAUSED - PLAN RUNNING", "#6b7280"),
-    "noscenario": ("NO SCENARIO - NO ESTIMATE", "#6b7280"),   # nothing estimated before a scenario (user, 13 Nov 2026)  # an exact calculation running (user, 13 Nov 2026)
+    "paused": ("ESTIMATE PAUSED - PLAN RUNNING", "#6b7280"),   # an exact calculation running (user, 13 Nov 2026)
+    "noscenario": ("NO SCENARIO - NO ESTIMATE", "#6b7280"),   # nothing estimated before a scenario (user, 13 Nov 2026)
 }
 
 
@@ -689,8 +669,8 @@ class busy:
         self.dlg.setCancelButton(None)
         self.dlg.show()
         QApplication.setOverrideCursor(Qt.WaitCursor)
-        for _ in range(3):                             # (shown and painted before the window freezes)
-            QApplication.processEvents()
+        for _ in range(3):                             # (shown and painted before the window freezes; no click or key
+            QApplication.processEvents(QEventLoop.ExcludeUserInputEvents)   # handled while the caller is mid-way)
         return self
 
     def __exit__(self, *exc):
@@ -734,7 +714,9 @@ def exit_now(rc: int) -> None:
     an estimate for minutes, its process never ending, because Python joins the running calculation threads and
     worker processes at exit). The work file was already saved or discarded by the window; the worker processes
     stop themselves when this process ends (their parent watch, radar/plan/optimizer._mark_pool_worker) and are asked to
-    stop first; the caches are written atomically, so a write cut short leaves only a temporary file."""
+    stop first; the caches are written atomically, so a write cut short leaves only a temporary file. os._exit skips
+    the atexit handlers and the finalisers: on Windows the OS releases the shared memory blocks with the process (the
+    radar layer's readers); another OS would need them unlinked before this call."""
     import multiprocessing
     try:                                          # the calculation process and its workers (ui/common/calc_process.py)
         from ui.common import calc_process

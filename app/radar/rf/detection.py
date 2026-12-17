@@ -40,8 +40,6 @@ except ImportError:            # run as a script through radar/rf/radar_model.py
     from params import P
 
 SNR_GRID_DB = np.arange(-40.0, 60.0 + 1e-9, 0.05)        # total SNR grid of the tabulated laws
-_LAGUERRE = np.polynomial.laguerre.laggauss(64)
-_N_GAMMA_Q = 96                                           # quantiles of the Swerling 4 mixture
 _N_PHASES = 16                                            # phases of the looks (cumulative criterion)
 _STEADY_SHAPE = 1e4                                       # Gamma shapes above this are taken as a steady target
 # Tool settings ([tool.detection], 25 October 2026): tolerance of the cumulative-criterion inversion (A2) and cache
@@ -121,19 +119,6 @@ def _mixture_db(pd0: np.ndarray, shape: float, pd_left: float) -> np.ndarray:
     # out[i] = sum_j w[j] pd0(x_i + delta_j)
     out = np.convolve(padded, w[::-1], mode="valid")
     return np.clip(out[:len(pd0)], 0.0, 1.0)
-
-
-def _gamma_quantiles(shape: int, count: int) -> np.ndarray:
-    """Equal-probability midpoints of Gamma(shape, 1) (integer shape: CDF = 1 - P(Poisson(v) <= shape - 1))."""
-    out = []
-    for u in (np.arange(count) + 0.5) / count:
-        lo, hi = 0.0, shape + 20.0 * math.sqrt(shape) + 40.0
-        for _ in range(80):
-            mid = 0.5 * (lo + hi)
-            cdf = 1.0 - math.exp(_log_poisson_cdf(shape - 1, mid)[-1])
-            lo, hi = (mid, hi) if cdf < u else (lo, mid)
-        out.append(0.5 * (lo + hi))
-    return np.array(out)
 
 
 # Persistent store of the steady-target curves (LIGHT planner lever 1, user 11 December 2026): they depend on (n, Pfa)
@@ -236,27 +221,6 @@ def quantise_pfa(pfa: float) -> float:
     Rounded down, never to the nearest (step 5.7, B9): the false alarms of a sector stay at or under its tolerated
     fa_per_rr (rounded to the nearest, 10.1-10.6 per revisit for 10 tolerated). A Pfa already on the grid is kept."""
     return float(10.0 ** (math.floor(math.log10(pfa) * 20.0 + 1e-9) / 20.0))
-
-
-def cumulative_curve(curve: np.ndarray, q: float, floor: float = 1e-3) -> np.ndarray:
-    """P_cum at the requirement range for a look Pd curve (vs SNR at that range): looks at R (1 + (k + phi) q),
-    q = v RR / R, SNR - 40 log10(1 + (k + phi) q), phi averaged over _N_PHASES values; looks whose Pd stays below
-    `floor` everywhere on the grid are dropped (they no longer count)."""
-    if q <= 0.0:
-        return curve
-    out = np.zeros_like(curve)
-    useful = curve < 1.0 - 1e-9                 # where P_cum is still to be decided
-    phases = (np.arange(_N_PHASES) + 0.5) / _N_PHASES
-    for phi in phases:
-        miss = np.ones_like(curve)
-        for k in range(5000):
-            shift = 40.0 * math.log10(1.0 + (k + phi) * q)
-            pk = np.interp(SNR_GRID_DB - shift, SNR_GRID_DB, curve, left=float(curve[0]), right=float(curve[-1]))
-            miss *= 1.0 - pk
-            if not np.any(useful) or float(np.max(pk[useful])) < floor or shift > 60.0:
-                break                           # farther looks no longer count (Pd below the floor)
-        out += 1.0 - miss
-    return out / len(phases)
 
 
 @functools.lru_cache(maxsize=1024)

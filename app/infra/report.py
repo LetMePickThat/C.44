@@ -18,7 +18,7 @@ import base64
 import html
 import math
 from datetime import datetime
-from typing import Dict, List, Optional
+from typing import List, Optional
 
 from radar.plan import margin
 from radar.plan import validation

@@ -8,7 +8,7 @@ metadata:
   modified: 2026-12-12T11:35:05.515Z
 ---
 
-Focus on the standalone applications (Radar Mission Preparation = ui/suite/main_window.MainWindow, Radar Mission Player); do not spend effort on the Radar Suite (ui/suite/window.SuiteWindow), it will be rebuilt entirely later (user, 12 December 2026).
+Focus on the standalone applications (Radar Mission Preparation = ui/common/main_window.MainWindow, ui/suite/main_window at the time; Radar Mission Player); do not spend effort on the Radar Suite (ui/suite/window.SuiteWindow at the time, removed since), it will be rebuilt entirely later (user, 12 December 2026).
 
 **Why:** the suite's integration will be redone from scratch; work there is wasted.
 

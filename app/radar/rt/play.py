@@ -338,7 +338,11 @@ class ReuseMeter:
             self._sid.append(str(sec) if kind == "search" else None)
         self._cost = cost
         self._inj = ll._inj
-        self._key = (id(sch), getattr(eng, "plan_gen", 0))
+        self._inj_arr = ll._inj_arr
+        # (V6.69.0, 17 December 2026: keyed on the scheduler itself and its generation, bumped by every hot update's
+        # adopt, which renumbers the sources in place; before, on an engine attribute plan_gen nothing set, so the
+        # costs per source of the first plan were kept after every update)
+        self._key = (sch, getattr(sch, "generation", 0))
 
     STATE = ("window_s", "grid", "last", "t_start")
 
@@ -354,7 +358,8 @@ class ReuseMeter:
 
     def take(self, eng, step) -> None:
         ev = getattr(step, "sched_ev", None) or getattr(step, "ev", None) or {}
-        if self._key != (id(eng.sched), getattr(eng, "plan_gen", 0)):
+        key = self._key
+        if key is None or key[0] is not eng.sched or key[1] != getattr(eng.sched, "generation", 0):
             self._costs(eng)
         n = len(ev.get("t_s", ()))
         t1 = float(step.t1_s)
@@ -367,11 +372,10 @@ class ReuseMeter:
             c = np.zeros((n, 5))
             c[own] = self._cost[src[own]]
             face, band = np.asarray(ev["face"], np.int64), np.asarray(ev["band"], np.int64)
-            jobs = getattr(eng.sched, "_jobs", {}) or {}
-            for e in np.flatnonzero(~own):
-                lab = str(jobs.get(int(job[e]), ("",))[0]) if job[e] >= 0 else ""
-                kind = "job" if job[e] >= 0 and not lab.startswith("track") else "inj"
-                c[e, :3] = self._inj.get((int(face[e]), int(band[e]), kind), (0.0, 0.0, 0.0))
+            nx = np.flatnonzero(~own)
+            if len(nx):                              # (RT-PERF P9: radar/loop/live_load.inj_kind, the same costs)
+                from radar.loop.live_load import inj_kind
+                c[nx, :3] = self._inj_arr[face[nx], band[nx], inj_kind(eng.sched, job[nx])]
             sid = np.array([self._sid[s] if o else None for s, o in zip(src.tolist(), own.tolist())], object)
             # (the g each search event was played with: its volume's load per unit of g)
             g_e = np.array([float(self.last.get(x, 1.0)) if x is not None else 1.0 for x in sid.tolist()])

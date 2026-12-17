@@ -15,28 +15,17 @@ import sys
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication
 
-from main import install_error_dialog, prefer_high_performance_gpu
+from ui.common.app_boot import install_error_dialog, prefer_high_performance_gpu, set_app_id
 from ui.gui.scenario_window import ScenarioWindow
 
 ICON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "icons", "scenario_editor.ico")
 APP_ID = "TLW.ScenarioEditor"
 
 
-def set_app_id() -> None:
-    """The tool's own entry in the taskbar, with its icon (else Windows groups it under Python's). Best effort."""
-    if sys.platform != "win32":
-        return
-    try:
-        import ctypes
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
-    except Exception:  # noqa: BLE001 -- only the taskbar's icon is lost
-        pass
-
-
 def main() -> int:
     install_error_dialog("Scenario Editor")
     prefer_high_performance_gpu()
-    set_app_id()
+    set_app_id(APP_ID)
     app = QApplication(sys.argv)
     from ui import theme
     theme.apply(app)                       # the rationalised look, or the former one: RADAR_THEME=classic

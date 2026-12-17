@@ -316,7 +316,7 @@ class ProfileTab(QWidget):
         holder = self.splitter.widget(0)
         m = self._column.layout().contentsMargins()
         return max(holder.minimumSizeHint().width(),
-                   2 * uc.std_key_size(self.fontMetrics()).width() + 12 + m.left() + m.right())
+                   2 * uc.std_key_size().width() + 12 + m.left() + m.right())
 
     def fit_columns(self) -> None:
         """The column at the width it needs, the profile the rest."""

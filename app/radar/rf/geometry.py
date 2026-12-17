@@ -79,8 +79,8 @@ def array_centre(phi_deg: float) -> np.ndarray:
     build_face_normals()'s line start. The coverage/budget maths keeps treating the radar as a point at the
     ship's axis (exact and scale-invariant, see radar.plan.optimizer.face_frame); this is purely cosmetic, so the
     unit-sphere overlay visually meets the antenna instead of floating at the ship's centreline -- at 1:1 km
-    scale the same offset (a few metres) is negligible against the sector's range, so build_sector_volume_km()
-    is left at the origin."""
+    scale the same offset (a few metres) is negligible against the sector's range, so the km volumes
+    (build_sector_volumes_km_smooth) are left at the origin."""
     return np.array([RP * math.cos(math.radians(phi_deg)), RP * math.sin(math.radians(phi_deg)), 0.0])
 
 
@@ -154,97 +154,12 @@ def quads_for_mask(vgrid: np.ndarray, mask: np.ndarray) -> pv.PolyData:
     return pv.PolyData(vgrid.reshape(-1, 3)[used], faces)
 
 
-def boundary_for_mask(vgrid: np.ndarray, mask: np.ndarray) -> pv.PolyData:
-    """Outline of the True cells of `mask`: every grid edge between a True cell and a False one (phi wraps
-    around, pole edges have zero length and are skipped). Same result as a VTK boundary-edge extraction on
-    quads_for_mask(), computed directly on the raster."""
-    if not mask.any():
-        return pv.PolyData()
-    n_phi, n_eps = mask.shape
-    idx = _vertex_ids(n_phi, n_eps)
-    # meridian edges: vertex column i lies between cells i-1 and i (wrapping)
-    mer = mask != np.roll(mask, 1, axis=0)
-    ii, jj = np.nonzero(mer)
-    edges = [np.stack([idx[ii, jj], idx[ii, jj + 1]], axis=1)]
-    # parallel edges: vertex row j (1..n_eps-1) lies between cells j-1 and j
-    par = mask[:, 1:] != mask[:, :-1]
-    ii, jj = np.nonzero(par)
-    edges.append(np.stack([idx[ii, jj + 1], idx[ii + 1, jj + 1]], axis=1))
-    pts, lines = _compact(vgrid, np.concatenate(edges), 2)
-    return pv.PolyData(pts, lines=lines)
-
-
 # ----------------------------------------------------------------------------- scene builders
 @dataclass
 class FaceSectorScene:
     """The 4 face-responsibility sectors (base layer), coloured by face, plus their outlines."""
     surfaces: Dict[int, pv.PolyData]
     outlines: Dict[int, pv.PolyData]
-
-
-def build_face_sectors(grid: SphereGrid, eps_min: float = -90.0, eps_max: float = 90.0,
-                        radius: float = 1.0) -> FaceSectorScene:
-    vgrid = grid.vertex_grid(radius)
-    scanned = grid.scanned(eps_min, eps_max)
-    surfaces, outlines = {}, {}
-    for k in range(4):
-        mask = scanned & (grid.owner == k)
-        surf, out = quads_for_mask(vgrid, mask), boundary_for_mask(vgrid, mask)
-        off = array_centre(FACE_PHI_DEG[k])   # anchor on the array's true position, not the ship's axis
-        surf.points = surf.points + off
-        out.points = out.points + off
-        surfaces[k], outlines[k] = surf, out
-    return FaceSectorScene(surfaces=surfaces, outlines=outlines)
-
-
-def build_sector_overlay(grid: SphereGrid, sec: dict, eps_min: float = -90.0, eps_max: float = 90.0,
-                          radius: float = 1.015) -> Tuple[pv.PolyData, pv.PolyData]:
-    """Mission watch-sector overlay (slightly above the face layer), clipped to the scanned zone and anchored,
-    per face, on that face's array (see array_centre) rather than the ship's axis -- a sector that straddles
-    two faces (box or cap spanning a face boundary) is built as one piece per face and appended, since each
-    piece has its own array offset. Returns (surface, outline)."""
-    mask = grid.sector_mask(sec) & grid.scanned(eps_min, eps_max)
-    vgrid = grid.vertex_grid(radius)
-    surfs, outs = [], []
-    for k in range(4):
-        fmask = mask & (grid.owner == k)
-        if not fmask.any():
-            continue
-        s, o = quads_for_mask(vgrid, fmask), boundary_for_mask(vgrid, fmask)
-        off = array_centre(FACE_PHI_DEG[k])
-        s.points, o.points = s.points + off, o.points + off
-        surfs.append(s)
-        outs.append(o)
-    if not surfs:
-        return pv.PolyData(), pv.PolyData()
-    surf, out = surfs[0], outs[0]
-    for s, o in zip(surfs[1:], outs[1:]):
-        surf, out = surf.append_polydata(s), out.append_polydata(o)
-    return surf, out
-
-
-def build_sector_split(grid: SphereGrid, sec: dict, eps_min: float = -90.0, eps_max: float = 90.0,
-                       radius: float = 1.015) -> Tuple[pv.PolyData, pv.PolyData, pv.PolyData]:
-    """E3 (user, 10 November 2026): a watched volume on the sphere, (its executed volumes: the parts each face scans,
-    one piece per face, cell data "face" = its index; the outline of the WHOLE watched volume;
-    its coverage hole: the part no face scans at this attitude)."""
-    full = grid.sector_mask(sec)
-    scanned = grid.scanned(eps_min, eps_max)
-    vgrid = grid.vertex_grid(radius)
-    surfs = []
-    for k in range(4):
-        fmask = full & scanned & (grid.owner == k)
-        if not fmask.any():
-            continue
-        s = quads_for_mask(vgrid, fmask)        # (from the ship's centre, as the outline: they coincide, user)
-        s.cell_data["face"] = np.full(s.n_cells, k, np.int8)
-        surfs.append(s)
-    executed = pv.PolyData()
-    for s in surfs:
-        executed = s if not executed.n_points else executed.append_polydata(s)
-    hole_mask = full & ~scanned
-    hole = quads_for_mask(vgrid, hole_mask) if hole_mask.any() else pv.PolyData()
-    return executed, (boundary_for_mask(vgrid, full) if full.any() else pv.PolyData()), hole
 
 
 # ----------------------------------------------------------------------------- smooth edges (display, 10 Nov 2026)
@@ -498,8 +413,8 @@ def _cut(region: pv.PolyData, f: np.ndarray) -> pv.PolyData:
 
 def build_face_sectors_smooth(grid: SphereGrid, eps_min: float = -90.0, eps_max: float = 90.0,
                               radius: float = 1.0) -> "FaceSectorScene":
-    """build_face_sectors with smooth edges (the faces' zones: their +/-45 deg planes, their scan-limit cones, the
-    eps window), anchored on each face's array as before."""
+    """The 4 face-responsibility sectors with smooth edges (the faces' zones: their +/-45 deg planes, their scan-limit
+    cones, the eps window), each anchored on its face's array (array_centre)."""
     region = quads_for_mask(grid.vertex_grid(radius), np.ones(grid.phi.shape, bool)).triangulate()
     d = region.points / np.linalg.norm(region.points, axis=1)[:, None]
     _phi, eps = _dirs_angles(d)
@@ -545,8 +460,9 @@ def _covered_whole(grid: SphereGrid, sec: dict, eps_min: float, eps_max: float) 
 def build_sector_split_smooth(grid: SphereGrid, sec: dict, eps_min: float = -90.0, eps_max: float = 90.0,
                               radius: float = 1.015, faces: bool = True
                               ) -> Tuple[pv.PolyData, pv.PolyData, pv.PolyData]:
-    """build_sector_split with smooth edges: (executed volumes, cell data "face"; the outline of the whole watched
-    volume; the coverage hole). faces False: the executed volumes not made (empty), the outline and the hole only."""
+    """A watched volume on the sphere with smooth edges (E3, user 10 November 2026): (executed volumes, cell data
+    "face"; the outline of the whole watched volume; the coverage hole). faces False: the executed volumes not made
+    (empty), the outline and the hole only."""
     region = _region(grid, sec, radius)
     if not region.n_points:
         return pv.PolyData(), pv.PolyData(), pv.PolyData()
@@ -711,10 +627,6 @@ def split_at_limb(poly: pv.PolyData, limb, exact: bool = False) -> List[Tuple[st
     if down.n_points:
         out.append(("ground", _refine_near_limb(down, margin_of)))
     return out
-
-
-def _on_limb(poly: pv.PolyData, margin_of) -> np.ndarray:
-    return np.abs(margin_of(_unit(poly))) <= _LIMB_TOL_DEG
 
 
 def _boundary_segments(cap: pv.PolyData) -> Tuple[np.ndarray, np.ndarray]:
@@ -1203,33 +1115,6 @@ def build_gauge_outline_km(grid: SphereGrid, sec: dict, sky: Optional[dict] = No
     return out if not lat.n_points else out.append_polydata(lat)
 
 
-def _walls(cap: pv.PolyData) -> pv.PolyData:
-    """Triangles from the cap's free edges down to the origin (the radar)."""
-    edges = cap.extract_feature_edges(boundary_edges=True, feature_edges=False, manifold_edges=False,
-                                      non_manifold_edges=False)
-    if not edges.n_points:
-        return pv.PolyData()
-    seg = edges.lines.reshape(-1, 3)[:, 1:]
-    o = edges.n_points
-    tris = np.hstack([np.full((len(seg), 1), 3), np.full((len(seg), 1), o), seg]).astype(np.int64).ravel()
-    return pv.PolyData(np.vstack([edges.points, [[0.0, 0.0, 0.0]]]), tris)
-
-
-def build_sector_volume_km_smooth(grid: SphereGrid, sec: dict, eps_min: float = -90.0, eps_max: float = 90.0,
-                                  face: Optional[int] = None) -> pv.PolyData:
-    """build_sector_volume_km with smooth edges: the cap of the part face scans at the required range, closed by
-    walls down to the radar (km)."""
-    executed, _out, _hole = build_sector_split_smooth(grid, sec, eps_min, eps_max, radius=1.0)
-    if face is not None and executed.n_points:
-        executed = executed.extract_cells(np.flatnonzero(executed.cell_data["face"] == face)).extract_surface(algorithm="dataset_surface")
-    if not executed.n_points:
-        return pv.PolyData()
-    cap = executed.copy()
-    cap.points = cap.points * float(sec["range_km"])
-    walls = _walls(cap)
-    return cap if not walls.n_points else cap.append_polydata(walls)
-
-
 PIECE_SKY, PIECE_GROUND, PIECE_WALL, PIECE_INNER, PIECE_CONE = 0, 1, 2, 3, 4   # a volume's pieces (cell data "piece")
 
 
@@ -1300,49 +1185,8 @@ def build_sector_volumes_km_smooth(grid: SphereGrid, sec: dict, eps_min: float =
     return parts, outline
 
 
-def build_sector_outline_km_smooth(grid: SphereGrid, sec: dict) -> pv.PolyData:
-    """The smooth outline of the whole watched volume at its required range (km)."""
-    _ex, outline, _hole = build_sector_split_smooth(grid, sec, radius=1.0)
-    if not outline.n_points:
-        return pv.PolyData()
-    outline.points = outline.points * float(sec["range_km"])
-    return outline
-
-
-def build_sector_volume_km(grid: SphereGrid, sec: dict, eps_min: float = -90.0,
-                           eps_max: float = 90.0, face: Optional[int] = None) -> Tuple[pv.PolyData, pv.PolyData]:
-    """True-scale watch volume (1 scene unit = 1 km): the sector's cap at its required range sec["range_km"],
-    closed by walls down to the radar at the origin, clipped to the scanned zone (face: only the part that face
-    scans, its executed volume, E3). Returns (volume surface, outline of the cap)."""
-    r = float(sec["range_km"])
-    vgrid = grid.vertex_grid(1.0)
-    mask = grid.sector_mask(sec) & grid.scanned(eps_min, eps_max)
-    if face is not None:
-        mask = mask & (grid.owner == face)
-    if not mask.any():
-        return pv.PolyData(), pv.PolyData()
-    cap, outline = quads_for_mask(vgrid, mask), boundary_for_mask(vgrid, mask)
-    cap.points = cap.points * r
-    outline.points = outline.points * r
-    seg = outline.lines.reshape(-1, 3)[:, 1:]
-    origin = outline.n_points
-    tris = np.hstack([np.full((len(seg), 1), 3), np.full((len(seg), 1), origin), seg]).astype(np.int64).ravel()
-    walls = pv.PolyData(np.vstack([outline.points, [[0.0, 0.0, 0.0]]]), tris)
-    return cap.append_polydata(walls), outline
-
-
-def build_sector_outline_km(grid: SphereGrid, sec: dict) -> pv.PolyData:
-    """The outline of the WHOLE watched volume at its required range (km), coverage holes included (E3)."""
-    full = grid.sector_mask(sec)
-    if not full.any():
-        return pv.PolyData()
-    out = boundary_for_mask(grid.vertex_grid(1.0), full)
-    out.points = out.points * float(sec["range_km"])
-    return out
-
-
 SECTOR_GEOMETRY_FIELDS = mo.SECTOR_GEOMETRY_FIELDS
-sector_geometry_key = mo.sector_geometry_key   # everything build_sector_overlay() depends on (mesh cache key)
+sector_geometry_key = mo.sector_geometry_key   # everything a volume's sector meshes depend on (mesh cache key)
 
 
 def build_axes(length: float = 1.35) -> List[dict]:
@@ -1400,23 +1244,7 @@ def _panel_slab(corners: np.ndarray, centre: np.ndarray, n: np.ndarray, scale: f
     return _flat(poly.extrude(n * (z1_m - z0_m) * _M, capping=True))
 
 
-def km_axes_step(max_range_km: float) -> Tuple[float, int]:
-    """(graduation step, number of graduations) of the 1:1 km axes: a round step (1-2-5 x 10^n) giving about 4 to 6
-    graduations, the last one at or beyond max_range_km."""
-    target = max_range_km / 4.0
-    base = 10.0 ** math.floor(math.log10(target))
-    step = max(m * base for m in (1.0, 2.0, 5.0) if m * base <= target)
-    return step, int(math.ceil(max_range_km / step - 1e-9))
-
-
 MOON_RADIUS_KM = 1737.4
-
-
-def build_background_sphere(altitude_km: float, radius_km: float = MOON_RADIUS_KM) -> pv.PolyData:
-    """Background reference sphere for the 1:1 km view (e.g. the Moon): radius_km, centred radius_km + altitude_km
-    away along -Z, so the radar sits altitude_km above its surface. Textured (moon_texture())."""
-    return pv.Sphere(radius=radius_km, center=(0.0, 0.0, -(radius_km + altitude_km)),
-                     theta_resolution=96, phi_resolution=96, texture_coordinates=True)
 
 
 MOON_TEXTURE_PATH = Path(__file__).resolve().parent.parent.parent / "assets" / "textures" / "moon.jpg"

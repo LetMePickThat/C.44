@@ -718,7 +718,7 @@ def allocation_demands(table: CostTable, sectors_ship: List[dict], grid: geo.Sph
     recalibrated, M1); the track brackets (P3 by class) on their owner faces (energy, Ku time; by the step 3.3 model
     from the instant profile, 5.5; tracks_out: the volumes so priced); the spare shortens
     the search revisits with realloc_mode PRIO_SEARCH, down to rr_min_s (D1, R2.2). The coverage hole is left out
-    (the gauge shows it). calib (pass R3d, radar/estimate/calibration.lookup): {sector id: {"e": [4], "t": [4]}}, the ratios
+    (the gauge shows it). calib (pass R3d, radar/estimate/calibration.view_calibration): {sector id: {"e": [4], "t": [4]}}, the ratios
     exact / estimate per face of the last exact run, applied to the volume's shares on each face (M1); under
     ALWAYS_ON_KEY, each face's always-on measured by that run (else always_on_static_w).
     profiles (option (c), radar/estimate/cost_profile): None = the table only; "background" = each volume priced by its own
@@ -807,7 +807,6 @@ def allocation_demands(table: CostTable, sectors_ship: List[dict], grid: geo.Sph
                 if mask_all is not None and mask_all.any():
                     inst_t = None
                     if profiles and sec.get("tracking"):   # (Q4: its instant profile on the whole volume, for them)
-                        from radar.estimate import cost_profile
                         f_i = float(((calib or {}).get(sid) or {}).get("f") or table_freq_ghz())
                         inst_t, fresh = cost_profile.get_instant(_eclipsed({k_: v_ for k_, v_ in sec.items()
                                                                            if k_ != "_relief"}, g),
@@ -1059,7 +1058,6 @@ def _live_allocation(table: CostTable, sectors_ship: List[dict], grid: geo.Spher
     if profiles == "wait" and mo._side_by_side_ok():
         # the volumes' profiles this pass computes, computed first side by side (user, 6 December 2026: the same
         # profiles; the pass below finds them in the caches)
-        from radar.estimate import cost_profile
         reqs = cost_profile.collect_requests(lambda: allocation_demands(
             table, sectors_ship, grid, eps_min, eps_max, sky, gk, calib=calib, profiles=profiles, estimating=[],
             reach_out={}, instant_out=[], other_out={}, blind_out={}, tracks_out=[]))

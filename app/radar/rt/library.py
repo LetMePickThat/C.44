@@ -30,6 +30,7 @@ spectrum (the preparation's frequency is kept, Realtime_pointing_model.md sectio
 """
 from __future__ import annotations
 
+import collections
 import hashlib
 import json
 import os
@@ -260,7 +261,20 @@ def _path(key: str) -> str:
     return cache_path("radar", "rt", f"lib_{key}.pkl")
 
 
-_MEM: Dict[str, VolumeLibrary] = {}
+# The libraries kept in memory per process, the least recently used dropped beyond MEM_MAX_LIBRARIES (audit 17 December
+# 2026: never cleared while the Player runs, a new key at every parameter, spectrum or requirement change). A dropped
+# library is read back from its cache file (or rebuilt) when asked again: the same ranges, its Pfa levels solved since
+# the build and its per-object caches computed again (tool.display.rt.library_mem_max, [D]).
+MEM_MAX_LIBRARIES = int(P.get(_T + "library_mem_max"))
+_MEM: "collections.OrderedDict[str, VolumeLibrary]" = collections.OrderedDict()
+
+
+def _keep(key: str, obj: VolumeLibrary) -> None:
+    """Hold obj under key as the most recently used library; drop the least recently used beyond MEM_MAX_LIBRARIES."""
+    _MEM[key] = obj
+    _MEM.move_to_end(key)
+    while len(_MEM) > MEM_MAX_LIBRARIES:
+        _MEM.popitem(last=False)
 
 
 def library(sec: dict, sky: Optional[dict] = None, ref_positions=None) -> VolumeLibrary:
@@ -270,6 +284,7 @@ def library(sec: dict, sky: Optional[dict] = None, ref_positions=None) -> Volume
     with _LOCK:
         got = _MEM.get(key)
         if got is not None:
+            _MEM.move_to_end(key)
             return got
         f = _path(key)
         if os.path.exists(f):
@@ -278,13 +293,13 @@ def library(sec: dict, sky: Optional[dict] = None, ref_positions=None) -> Volume
                     obj = pickle.load(fh)
                 if getattr(obj, "key", None) == key:
                     obj._r_cache = {}
-                    _MEM[key] = obj
+                    _keep(key, obj)
                     return obj
             except Exception:  # noqa: BLE001 -- a damaged cache file: rebuilt
                 pass
         obj = VolumeLibrary(sec, sky, ref_positions)
         save(obj)
-        _MEM[key] = obj
+        _keep(key, obj)
         return obj
 
 

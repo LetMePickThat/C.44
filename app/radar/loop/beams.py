@@ -135,6 +135,38 @@ def confirmation_cones(face: np.ndarray, dirs: np.ndarray, hpbw_deg: np.ndarray,
     return base, d, np.asarray(rng_km, float), face
 
 
+@functools.lru_cache(maxsize=None)
+def _face_geom() -> Tuple[np.ndarray, np.ndarray]:
+    """(frames (faces, 3, 3): n, e_u, e_v; aperture centres (faces, 3) metres), ship frame."""
+    n_f = len(env.face_phis())
+    return (np.array([np.array(env.face_frame(k)) for k in range(n_f)]),
+            np.array([env.array_centre_m(k) for k in range(n_f)]))
+
+
+def polygons(face: np.ndarray, du: np.ndarray, dv: np.ndarray, kind: np.ndarray, sub: np.ndarray, uv: np.ndarray):
+    """The beams of looks given by their few numbers (BeamShapes.params: face, opening du / dv in direction cosines,
+    outline kind and sub-aperture rank, (u, v) of the pointing on its face): (base (n, SIDES, 3) metres from the
+    aperture station in the ship frame, unit directions (n, SIDES, 3)). Row by row: the same floats whatever the
+    looks computed together (the engine process sends the numbers, the display expands them: RT-PERF P3)."""
+    frames, centre = _face_geom()
+    face = np.asarray(face, np.int64)
+    du, dv = np.asarray(du, float), np.asarray(dv, float)
+    uv = np.asarray(uv, float).reshape(-1, 2)
+    fr = frames[face]                                               # (n, 3, 3): n, e_u, e_v
+    nn, eu, ev = fr[:, 0], fr[:, 1], fr[:, 2]
+    u = uv[:, 0:1] + 0.5 * du[:, None] * np.cos(PSI)[None, :]
+    v = uv[:, 1:2] + 0.5 * dv[:, None] * np.sin(PSI)[None, :]
+    r2 = u * u + v * v
+    k = np.where(r2 > 0.9999, np.sqrt(0.9999 / np.maximum(r2, 1e-300)), 1.0)   # (beyond the face's horizon)
+    u, v = u * k, v * k
+    w = np.sqrt(np.maximum(0.0, 1.0 - u * u - v * v))
+    d = u[..., None] * eu[:, None, :] + v[..., None] * ev[:, None, :] + w[..., None] * nn[:, None, :]
+    d /= np.linalg.norm(d, axis=-1, keepdims=True)
+    ring = _RINGS[np.asarray(kind, np.int64), np.asarray(sub, np.int64)]   # (n, SIDES, 2)
+    base = centre[face][:, None, :] + ring[..., 0:1] * eu[:, None, :] + ring[..., 1:2] * ev[:, None, :]
+    return base, d
+
+
 class BeamShapes:
     """The beams of one engine's pointings (its scheduler's p_uv, p_freq, p_ref, its plans and its face per
     pointing)."""
@@ -147,9 +179,7 @@ class BeamShapes:
         rl = (getattr(engine, "inputs", None) and engine.inputs.plan.get("result", {}).get("relief")) or {}
         self._relief = [(str(vid), [str(b) for b in (r.get("by") or [])], r["code"])
                         for vid, r in rl.items() if r.get("code") and str(vid) in self._range]
-        n_f = len(env.face_phis())
-        self._frames = np.array([np.array(env.face_frame(k)) for k in range(n_f)])          # (faces, 3, 3)
-        self._centre_m = np.array([env.array_centre_m(k) for k in range(n_f)])
+        self._frames, self._centre_m = _face_geom()                 # (faces, 3, 3), (faces, 3)
         self._cut: Dict[str, Tuple[float, float, Optional[str], float]] = {}
         n_p = len(self.s.p_ref)
         self._du = np.full(n_p, np.nan)
@@ -202,25 +232,21 @@ class BeamShapes:
         in the ship frame, unit directions (n, SIDES, 3), range km (n,), face (n,)). uv: the (u, v) each look was
         really transmitted at on its face (gap A, the pointing turned with the ship); None: the planned ones."""
         p = np.asarray(p, np.int64)
-        q = np.asarray(q, np.int64)
         n = len(p)
         if n == 0:
             z = np.zeros((0, SIDES, 3))
             return z, z.copy(), np.zeros(0), np.zeros(0, np.int64)
+        face, du, dv, kind, sub, uv, rng = self.params(p, q, uv)
+        base, d = polygons(face, du, dv, kind, sub, uv)
+        return base, d, rng, face
+
+    def params(self, p: np.ndarray, q: np.ndarray, uv: Optional[np.ndarray] = None):
+        """The few numbers of each look's beam (polygons expands them): (face (n,), du (n,), dv (n,), outline kind
+        (n,), sub-aperture rank (n,), (u, v) (n, 2), range km (n,)); p, q, uv as shapes."""
+        p = np.asarray(p, np.int64)
+        q = np.asarray(q, np.int64)
         self._known(p)
         face = self.p_face[p]
         du, dv, rng, kind = self._du[p], self._dv[p], self._rng[p], self._kind[p]
-        fr = self._frames[face]                                         # (n, 3, 3): n, e_u, e_v
-        nn, eu, ev = fr[:, 0], fr[:, 1], fr[:, 2]
         uv = self.s.p_uv[p] if uv is None else np.asarray(uv, float).reshape(-1, 2)
-        u = uv[:, 0:1] + 0.5 * du[:, None] * np.cos(PSI)[None, :]
-        v = uv[:, 1:2] + 0.5 * dv[:, None] * np.sin(PSI)[None, :]
-        r2 = u * u + v * v
-        k = np.where(r2 > 0.9999, np.sqrt(0.9999 / np.maximum(r2, 1e-300)), 1.0)   # (beyond the face's horizon)
-        u, v = u * k, v * k
-        w = np.sqrt(np.maximum(0.0, 1.0 - u * u - v * v))
-        d = u[..., None] * eu[:, None, :] + v[..., None] * ev[:, None, :] + w[..., None] * nn[:, None, :]
-        d /= np.linalg.norm(d, axis=-1, keepdims=True)
-        ring = _RINGS[kind, q % _N_SUB[kind]]                           # (n, SIDES, 2)
-        base = self._centre_m[face][:, None, :] + ring[..., 0:1] * eu[:, None, :] + ring[..., 1:2] * ev[:, None, :]
-        return base, d, rng, face
+        return face, du, dv, kind, q % _N_SUB[kind], uv, rng

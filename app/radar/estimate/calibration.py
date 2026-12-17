@@ -185,17 +185,6 @@ def record(mission: dict, result: dict) -> Dict[str, dict]:
     return got
 
 
-def lookup(sectors: List[dict]) -> Dict[str, dict]:
-    """{sector id: {"e": [4], "t": [4]}} of the volumes (as the operator defines them) that have a valid ratio."""
-    c = _load()
-    out = {}
-    for i, sec in enumerate(sectors):
-        v = c.get(fingerprint(sec))
-        if v is not None:
-            out[str(sec.get("id", f"#{i + 1}"))] = {"e": v["e"], "t": v["t"], "f": v.get("f")}
-    return out
-
-
 def mission_key(sectors: List[dict]) -> str:
     """The set of volumes of a mission (their fingerprints, in any order): the always-on of the faces depends on the
     processing load of all of them (step 4.4)."""

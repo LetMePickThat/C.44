@@ -18,10 +18,12 @@ from typing import Deque, Dict, Optional, Tuple
 
 import numpy as np
 
+from infra.params import P
 from radar.plan import compute as cp
 
 BANDS = ("S", "Ku")
-CAL_COST = (0.0, 0.0, 0.0)          # a calibration dwell: no processing counted (D)
+CAL_COST = tuple(float(x) for x in P.get("tool.loop.cal_processing_cost"))   # a calibration dwell's (ops, bits,
+#                                                                              memory bits): none counted (D)
 
 
 def _mean_cost(looks) -> Tuple[float, float, float]:
@@ -35,12 +37,21 @@ def _mean_cost(looks) -> Tuple[float, float, float]:
     return ops, bits, mem
 
 
+def inj_kind(sched, job: np.ndarray) -> np.ndarray:
+    """(RT-PERF P9, 17 December 2026) Per executed event of no source (an injected task): 0 a confirmation stage (a job
+    whose label is not "track N"), 1 a Ku track update (a "track N" job, or no job): the index of LiveLoad._inj_arr."""
+    jobs = getattr(sched, "_jobs", {}) or {}
+    trk = np.array([j < 0 or str(jobs.get(j, ("",))[0]).startswith("track") for j in np.asarray(job, np.int64).tolist()],
+                   bool)
+    return trk.astype(np.int64)
+
+
 class LiveLoad:
     """The load per face over the last `window_s` of scenario time, from the events the engine executed."""
 
     def __init__(self, window_s: float):
         self.window_s = float(window_s)
-        self._sched_id: Optional[int] = None
+        self._sched_id: Optional[tuple] = None        # (the scheduler costed, its generation: C1)
         self._src_cost = np.zeros((0, 3))
         self._inj: Dict[Tuple[int, int, str], Tuple[float, float, float]] = {}
         self._steps: Deque[Tuple[float, np.ndarray]] = deque()     # (t1 of a step, [tx S, tx Ku, ops, bits, mem] x 4)
@@ -70,7 +81,9 @@ class LiveLoad:
         self._src_cost = cost
         self._inj = {(k, bi, j): self._kind_cost(by, k, b, "confirm" if j == "job" else "update", None)
                      for k in range(4) for bi, b in enumerate(BANDS) for j in ("job", "inj")}
-        self._sched_id = id(sch)
+        self._inj_arr = np.array([[[self._inj[(k, bi, j)] for j in ("job", "inj")] for bi in range(len(BANDS))]
+                                  for k in range(4)], float)            # (face, band, job / inj, 3): RT-PERF P9
+        self._sched_id = (sch, getattr(sch, "generation", 0))
 
     @staticmethod
     def _kind_cost(by, k: int, b: str, kind: str, sec) -> Tuple[float, float, float]:
@@ -88,7 +101,10 @@ class LiveLoad:
 
     def take(self, eng, t1: float, ev: dict) -> None:
         """One played step's executed events."""
-        if self._sched_id != id(eng.sched):
+        # (C1, 17 December 2026: a hot update adopts the new sources IN PLACE -- the same scheduler, its sources
+        # reordered and extended, FastScheduler.generation bumped --: the costs per source computed again)
+        sid = self._sched_id                         # (the scheduler itself, not its id: a new one may reuse it)
+        if sid is None or sid[0] is not eng.sched or sid[1] != getattr(eng.sched, "generation", 0):
             self._costs(eng)
         acc = np.zeros((5, 4))
         n = len(ev.get("t_s", ()))
@@ -104,11 +120,9 @@ class LiveLoad:
             cost = np.zeros((n, 3))
             own = (src >= 0) & (src < len(self._src_cost))
             cost[own] = self._src_cost[src[own]]
-            jobs = getattr(eng.sched, "_jobs", {}) or {}
-            for e in np.flatnonzero(~own):          # (a Ku track update is a job too: told by its label "track N")
-                lab = str(jobs.get(int(job[e]), ("",))[0]) if job[e] >= 0 else ""
-                kind = "job" if job[e] >= 0 and not lab.startswith("track") else "inj"
-                cost[e] = self._inj.get((int(face[e]), int(band[e]), kind), (0.0, 0.0, 0.0))
+            nx = np.flatnonzero(~own)
+            if len(nx):                             # (a Ku track update is a job too: told by its label "track N")
+                cost[nx] = self._inj_arr[face[nx], band[nx], inj_kind(eng.sched, job[nx])]
             for q in range(3):
                 acc[2 + q] = np.bincount(face, weights=cost[:, q], minlength=4)[:4]
         self._steps.append((float(t1), acc))

@@ -615,8 +615,3 @@ def fetch(kind: str, args: tuple) -> None:
         get(*args, wait=True)
     else:
         get_instant(*args, wait=True)
-
-
-def instant_pending() -> int:
-    with _lock:
-        return len(_ijobs)

@@ -46,7 +46,7 @@ with the audit corrections):
     whether search + confirmation + AT fit (report key "tracking").
 
 Performance:
-  - solve() range results are memoised per process (_range_cached), so repeated runs (e.g. re-running from the GUI
+  - solve() range results are memoised per process (_parts_cached, _base_cached), so repeated runs (e.g. re-running from the GUI
     after editing one sector) and sectors sharing a threat (same RCS / Swerling / speed / range) reuse them.
   - Sectors are optimised in parallel worker PROCESSES (not threads: the search is pure-Python CPU work, and threads
     would serialise on the GIL) once the mission has PARALLEL_MIN_SECTORS sectors or more. The pool is persistent
@@ -1312,12 +1312,6 @@ def _base_cached(w, f: float, theta: float, tgt, rx_sll_db: float, v_span_mps: O
         return rm.solve_base(w, f, theta, tgt, rx_sll_db, v_span_mps)
     except ValueError:
         return None
-
-
-def _range_cached(w, f: float, theta: float, tgt, rx_sll_db: float, v_span_mps: Optional[float] = None,
-                  pfa: Optional[float] = None, cum: Optional[Tuple[float, float, float]] = None) -> Optional[float]:
-    p = _parts_cached(w, f, theta, tgt, rx_sll_db, v_span_mps, pfa, cum)
-    return None if p is None else p[0]
 
 
 def rx_sll_db(sec: dict) -> float:
@@ -2646,7 +2640,7 @@ def _best_plan(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: O
     (NO_POSITIONS / NO_WAVEFORM) when there is none. sky: the mission sky (radar/rf/sky.py; None = cold sky with the
     worst-case galactic rise): blinded positions are left out, ranges scale with the sector's budget T_sys."""
     tgt = sector_target(sec)
-    r_want, rr = sec["range_km"], sec["rr_target_s"]
+    rr = sec["rr_target_s"]
     max_wf = max(1, int(sec.get("max_wf_per_sector", MAX_WF_PER_SECTOR)))
     short_tol = sec.get("short_tol", SHORT_TOL)
     cands = candidate_waveforms(sec, sky)
@@ -3014,7 +3008,7 @@ def optimise_sector(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, s
         out["flags"].append(
             f"compute ({c_limit['state']}): no waveform within the volume's share of the face compute at the revisit "
             f"asked {c_limit['rr_asked_s']:g} s, range held, revisit stretched to {c_limit['rr_s']:.4g} s"
-            + (f" (the most compute.rr_stretch_max allows), the least costly waveform kept" if c_limit["state"] == "NOK"
+            + (" (the most compute.rr_stretch_max allows), the least costly waveform kept" if c_limit["state"] == "NOK"
                else ""))
     res = out["range_resolution_m"]
     if res["achieved"] > res["requested"] + 1e-9:

@@ -7,9 +7,9 @@ sections 6 and 7):
   install_menu_bar   one menu bar, the same top-level menus in the same order in the three tools:
                      File | Tools | Help. File keeps the commands each window already puts in its File menu (the
                      window still fills it), tidied: the same names for the same actions, their shortcuts shown,
-                     About moved to Help, Parameters to Tools, Exit added last (Ctrl+Q).
-                     v2: the menu bar drawn as the top band of function keys, the tool's name on its right as
-                     the page title (Orion's title band: the page shown, lit green).
+                     About moved to Help, Parameters to Tools, Exit added last (Ctrl+Q). The bar is shown in the
+                     pause menu (PauseMenu, Esc; user 13 December 2026), never on top of the window.
+  PauseMenu          the pause menu's box; each window says whether a file is open with set_loaded(window, name).
   Legends            the panels' titles (group boxes) and the options' section titles shown as legends in
                      capitals, as on the reference displays; v2: the soft keys' legends (buttons), the page keys
                      (tabs), the function keys (menu bar) and the column heads (headers) drawn in capitals by their
@@ -211,7 +211,7 @@ def install_menu_bar(window: QMainWindow, file_menu: QMenu, about: Callable[[], 
         try:
             from ui.common import sim_view
             sim_view.FPS_SHOWN[0] = bool(on)
-        except Exception:
+        except ImportError:                          # (a tool without 3D views)
             pass
         for w in QApplication.topLevelWidgets():
             for v in [w] + w.findChildren(QWidget):
@@ -233,7 +233,7 @@ def _fps_on() -> bool:
     try:
         from ui.common import sim_view
         return bool(sim_view.FPS_SHOWN[0])
-    except Exception:
+    except ImportError:                              # (a tool without 3D views)
         return False
 
 
@@ -259,8 +259,10 @@ def rule_handles(split, view) -> None:
 class PauseMenu(QObject):
     """The pause menu (user, 13 December 2026): File / Tools / Help no longer on screen; they are in a box at the
     window's centre, in the look of the 3D view's centre notice (black, a 1 px grey frame), shown and hidden by Esc,
-    shown while no file is open (the window's title has no " - <file>"). It does not pause the play. A native child
-    window of the main window, raised over the 3D view (a separate top-level window showed the view through it)."""
+    shown while no file is open. It does not pause the play. A native child window of the main window, raised over
+    the 3D view (a separate top-level window showed the view through it). Whether a file is open, and its name: told
+    by the window (set_loaded); a window that never told it is read from its title (" - <file>" after the tool's name,
+    the former rule: wrong for a title holding " - " of its own, as the mission preparation's "- V<version>")."""
 
     WIDTH_CHARS = 44
 
@@ -286,14 +288,30 @@ class PauseMenu(QObject):
         lay.addWidget(bar, 0, Qt.AlignHCenter)
         self.box, self.bar = box, bar
         self._user_shown: Optional[bool] = None       # (Esc's choice once a file is open)
+        self._told = False                            # set_loaded was called: _name says, not the title
+        self._name: Optional[str] = None              # the open file's name shown in the title, None: no file
         QShortcut(QKeySequence(Qt.Key_Escape), window, activated=self.toggle, context=Qt.WindowShortcut)
         window.windowTitleChanged.connect(lambda _t: self.refresh())
         window.installEventFilter(self)
         window._pause_menu = self
         self.refresh()
 
+    def set_loaded(self, name: Optional[str]) -> None:
+        """The window's file: its name (shown in the box's title), None or "" for no file (WAITING FOR MISSION FILE,
+        the box shown)."""
+        self._told = True
+        self._name = name or None
+        self.refresh()
+
     def loaded(self) -> bool:
+        if self._told:
+            return self._name is not None
         return " - " in self.window.windowTitle()
+
+    def _file_name(self) -> str:
+        if self._told:
+            return self._name or ""
+        return self.window.windowTitle().split(" - ", 1)[1] if self.loaded() else ""
 
     def toggle(self) -> None:
         self._user_shown = not self.box.isVisible()
@@ -303,7 +321,7 @@ class PauseMenu(QObject):
         loaded = self.loaded()
         if not loaded:
             self._user_shown = None
-        name = self.window.windowTitle().split(" - ", 1)[1] if loaded else ""
+        name = self._file_name() if loaded else ""
         self.title.setText(f"PAUSED - {name}".upper() if loaded else "WAITING FOR MISSION FILE")
         show = (not loaded) if self._user_shown is None else self._user_shown
         if loaded and self._user_shown is None:
@@ -328,19 +346,22 @@ class PauseMenu(QObject):
         return False
 
 
-def keys_on_column(split, bar: QMenuBar):
-    """The function keys on top of the split's first column, in a holder that stays shown when the column itself is
-    hidden before a file is opened (user, 13 December 2026: File must be reachable at start)."""
+def set_loaded(window, name: Optional[str]) -> None:
+    """The window's pause menu told the open file's name (None: no file); nothing without a pause menu (classic)."""
+    menu = getattr(window, "_pause_menu", None)
+    if menu is not None:
+        menu.set_loaded(name)
+
+
+def keys_on_column(split, bar: Optional[QMenuBar] = None):
+    """The split's first column in a holder that stays shown when the column itself is hidden before a file is
+    opened; shown again, the column takes back the width it needs from the view. bar: no longer placed (the function
+    keys are in the pause menu since 13 December 2026, install_menu_bar), kept for the callers."""
     from PyQt5.QtWidgets import QVBoxLayout, QWidget
     holder = QWidget()
     lay = QVBoxLayout(holder)
     lay.setContentsMargins(0, 0, 0, 0)
     lay.setSpacing(0)
-    in_pause = bar is None or bool(bar.property("pause_menu"))   # (the keys in the pause menu: user 13 Dec 2026)
-    if not in_pause:
-        bar.setStyleSheet("QMenuBar { border-bottom: none; }")   # (no rule under the keys: user 13 Dec 2026)
-        lay.addWidget(bar)
-        lay.addSpacing(6)                            # (a gap under the keys: user 13 December 2026, declutter)
     hidden = split.widget(0).isHidden()
     old = split.replaceWidget(0, holder)
     lay.addWidget(old, 1)
@@ -348,9 +369,8 @@ def keys_on_column(split, bar: QMenuBar):
     old.setHidden(hidden)                            # (the column as it was; the holder always shown)
     holder.setVisible(True)
 
-    def fit(*_a) -> None:                           # the column hidden: just the keys' width, the rest to the view
+    def fit(*_a) -> None:                           # shown again: at least the width it needs
         shown = old.isVisibleTo(holder)
-        holder.setMaximumWidth(16777215 if shown or in_pause else bar.sizeHint().width())
         sizes = split.sizes()
         need = holder.sizeHint().width()
         iv = max(range(len(sizes)), key=lambda i: sizes[i]) if sizes else 0   # (the view: the widest)
@@ -363,15 +383,18 @@ def keys_on_column(split, bar: QMenuBar):
     return holder
 
 
-def keys_to(holder, bar: QMenuBar) -> None:
-    """The function keys moved on top of another column made by keys_on_column (a window whose pages each have their
-    own left column, the mission preparation's: the one bar follows the page shown)."""
-    if bar is None or bar.property("pause_menu"):    # (the keys in the pause menu: user 13 December 2026)
-        return
-    lay = holder.layout()
-    if lay.indexOf(bar) != 0:
-        lay.insertWidget(0, bar)                     # (taken out of the column it was in)
-    bar.setVisible(True)
+def rule(vertical: bool = False):
+    """A 1 px dividing line in the rules' grey (tokens.LINE_2): across a column (horizontal) or between two."""
+    from PyQt5.QtWidgets import QFrame
+    from ui.theme import tokens as tk
+    line = QFrame()
+    if vertical:
+        line.setFixedWidth(1)
+    else:
+        line.setFrameShape(QFrame.HLine)
+        line.setFixedHeight(1)
+    line.setStyleSheet(f"QFrame {{ border: none; background: {tk.LINE_2}; }}")
+    return line
 
 
 def column_foot(holder, hint: Optional[str], lines) -> Optional[QLabel]:
@@ -381,14 +404,10 @@ def column_foot(holder, hint: Optional[str], lines) -> Optional[QLabel]:
     None for none (user, 13 December 2026: the start hints removed, the rule just above the remaining lines). Returns
     the hint's label (the window hides it once a file is opened), None without one; a foot with no line at all is not
     built (no rule either)."""
-    from PyQt5.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout, QWidget
-    from ui.theme import tokens as tk
+    from PyQt5.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
     if not hint and not lines:
         return None
-    rule = QFrame()
-    rule.setFrameShape(QFrame.HLine)
-    rule.setFixedHeight(1)
-    rule.setStyleSheet(f"QFrame {{ border: none; background: {tk.LINE_2}; }}")
+    line_above = rule()
     foot = QWidget()
     fl = QVBoxLayout(foot)
     fl.setContentsMargins(4, 4, 4, 4)
@@ -410,7 +429,7 @@ def column_foot(holder, hint: Optional[str], lines) -> Optional[QLabel]:
         if not any(stretch for _w, stretch in row):
             line.addStretch(1)                       # (an indicator alone: at its text's width)
         fl.addLayout(line)
-    holder.layout().addWidget(rule)
+    holder.layout().addWidget(line_above)
     holder.layout().addWidget(foot)
     return label
 
@@ -456,8 +475,8 @@ def _standard_size(b) -> None:
             return
         p = p.parentWidget()
     fm = b.fontMetrics()
-    size = uc.std_key_size(fm)
-    w = uc.sub_key_w(fm) if b.property("sub_key") else uc.std_width_for(fm, b.text().upper())
+    size = uc.std_key_size()
+    w = uc.sub_key_w() if b.property("sub_key") else uc.std_width_for(fm, b.text().upper())
     h = round(size.height() * float(b.property("key_height_factor") or 1.0))   # (U1-U2: the "3D view" keys)
     if b.minimumSize() != b.maximumSize() or b.width() != w or b.height() != h:
         b.setFixedSize(w, h)
@@ -471,14 +490,11 @@ def dark_title_bar(window) -> None:
     if sys.platform != "win32":
         return
     try:
-        import ctypes
         from ctypes import wintypes
         hwnd = wintypes.HWND(int(window.winId()))
-        dwm = ctypes.windll.dwmapi
 
         def put(attr: int, value: int) -> None:
-            v = ctypes.c_int(value)
-            dwm.DwmSetWindowAttribute(hwnd, ctypes.c_uint(attr), ctypes.byref(v), ctypes.sizeof(v))
+            _dwm_set(hwnd, attr, value)
 
         def colorref(hex_: str) -> int:                # #rrggbb -> 0x00bbggrr
             r, g, b = int(hex_[1:3], 16), int(hex_[3:5], 16), int(hex_[5:7], 16)
@@ -492,6 +508,13 @@ def dark_title_bar(window) -> None:
         window.setProperty("dark_title", True)
     except Exception:
         pass
+
+
+def _dwm_set(hwnd, attr: int, value: int) -> None:
+    """Windows: one DWM attribute of a window (an int value): DwmSetWindowAttribute."""
+    import ctypes
+    v = ctypes.c_int(value)
+    ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, ctypes.c_uint(attr), ctypes.byref(v), ctypes.sizeof(v))
 
 
 def plain_message_box(box) -> None:
@@ -522,15 +545,13 @@ def _plain_box_frame(box) -> None:
     if sys.platform != "win32":
         return
     try:
-        import ctypes
         from ctypes import wintypes
         from PyQt5.QtGui import QColor
         from . import tokens as T
         hwnd = wintypes.HWND(int(box.winId()))
         c = QColor(T.LINE_2)
         for attr, val in ((33, 1), (34, c.red() | (c.green() << 8) | (c.blue() << 16))):   # corner, border colour
-            v = ctypes.c_int(val)
-            ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, ctypes.c_uint(attr), ctypes.byref(v), ctypes.sizeof(v))
+            _dwm_set(hwnd, attr, val)
     except Exception:
         pass
 
@@ -560,18 +581,70 @@ def _drag_box(box, event) -> bool:
     return False
 
 
+_MOUSE_EVENTS = frozenset((QEvent.MouseButtonPress, QEvent.MouseMove, QEvent.MouseButtonRelease))
+_LEGEND_EVENTS = frozenset((QEvent.Paint, QEvent.Show, QEvent.Resize)) | _MOUSE_EVENTS
+_POLISHED = "legends_polished"                       # (property: polish() done on this widget)
+
+
+def polish(obj) -> None:
+    """The look set once when a widget is polished (the first time only: a style sheet set later polishes the widget
+    again, a size the code set since is then kept, as with the former Polish event): a message box made plain (no
+    icon, no title bar, a square grey frame: user 13 December 2026), the keys' legends in capitals and at the standard
+    size, the tab / menu bars' and headers' in capitals, group box and section titles in capitals. Called by the
+    application's proxy style (ui/theme/__init__._style, Style.polish); Legends(polish=True) calls it at the Polish
+    event instead."""
+    if obj.property(_POLISHED):
+        return
+    obj.setProperty(_POLISHED, True)
+    if isinstance(obj, QMessageBox) and not obj.property("plain_box"):
+        plain_message_box(obj)
+    _legend(obj, QEvent.Polish)
+
+
+def _legend(obj, et) -> None:
+    """A key's legend in capitals (and at the standard size when polished or shown), a tab / menu bar's or a header's
+    in capitals (polished), a group box's or a section title's text in capitals."""
+    if isinstance(obj, QAbstractButton) and not isinstance(obj, (QCheckBox, QRadioButton)):
+        _caps(obj, not any(c.isdigit() for c in obj.text()))
+        if et in (QEvent.Polish, QEvent.Show):          # (again when shown: a size the code set since)
+            _standard_size(obj)
+    elif isinstance(obj, (QTabBar, QMenuBar, QHeaderView)):
+        if et == QEvent.Polish:
+            _caps(obj, True)
+    elif isinstance(obj, QGroupBox):
+        t = obj.title()
+        if t and t != t.upper():
+            obj.setTitle(t.upper())
+    elif isinstance(obj, QLabel) and obj.objectName() == "section_title":
+        t = obj.text()
+        u = t.rstrip(":").upper()
+        if t != u:
+            obj.setText(u)
+
+
 class Legends(QObject):
     """Group box titles and section titles (QLabel named "section_title") drawn in capitals, the trailing colon
-    dropped: set when the widget is polished, and again before a paint if the code changed the title since. The keys'
-    legends (buttons, tabs, menu bar, column heads) in capitals by their font (module docstring)."""
+    dropped: set when the widget is polished (polish()), and again before a paint if the code changed the title since.
+    The keys' legends (buttons, tabs, menu bar, column heads) in capitals by their font (module docstring). The plain
+    boxes painted and dragged, every window's title bar dark. An application-wide filter: every event of every object
+    passes here, so the event's type is tested first (the few it acts on). polish: True, the Polish event handled here
+    too (polish()); False when the application's proxy style calls polish() (ui/theme/__init__._style)."""
+
+    def __init__(self, parent=None, polish: bool = True) -> None:
+        super().__init__(parent)
+        self._events = _LEGEND_EVENTS | {QEvent.Polish} if polish else _LEGEND_EVENTS
 
     def eventFilter(self, obj, event) -> bool:
         et = event.type()
-        if et == QEvent.Polish and isinstance(obj, QMessageBox) and not obj.property("plain_box"):
-            plain_message_box(obj)                  # (no icon, no title bar, a square grey frame: user 13 Dec 2026)
+        if et not in self._events:
+            return False
+        if et in _MOUSE_EVENTS:                      # (only a plain box's own body: dragged)
+            return _drag_box(obj, event) if obj.property("plain_box") else False
+        if et == QEvent.Polish:
+            if isinstance(obj, QWidget):
+                polish(obj)
+            return False
         if obj.property("plain_box"):
-            if et in (QEvent.MouseButtonPress, QEvent.MouseMove, QEvent.MouseButtonRelease):
-                return _drag_box(obj, event)
             if et == QEvent.Paint:                  # its own background and frame, whatever the style (user, 13 Dec
                 _paint_plain_box(obj)               # 2026: the 3D view showed through the box)
                 return True
@@ -582,21 +655,6 @@ class Legends(QObject):
                 _plain_box_frame(obj)
         if et == QEvent.Show and isinstance(obj, QWidget) and obj.isWindow() and not obj.property("dark_title"):
             dark_title_bar(obj)                     # (every window and dialog: user 13 December 2026)
-        if et in (QEvent.Polish, QEvent.Paint, QEvent.Show):
-            if isinstance(obj, QAbstractButton) and not isinstance(obj, (QCheckBox, QRadioButton)):
-                _caps(obj, not any(c.isdigit() for c in obj.text()))
-                if et in (QEvent.Polish, QEvent.Show):     # (again when shown: a size the code set since)
-                    _standard_size(obj)
-            elif isinstance(obj, (QTabBar, QMenuBar, QHeaderView)):
-                if et == QEvent.Polish:
-                    _caps(obj, True)
-            elif isinstance(obj, QGroupBox):
-                t = obj.title()
-                if t and t != t.upper():
-                    obj.setTitle(t.upper())
-            elif isinstance(obj, QLabel) and obj.objectName() == "section_title":
-                t = obj.text()
-                u = t.rstrip(":").upper()
-                if t != u:
-                    obj.setText(u)
+        if et in (QEvent.Paint, QEvent.Show):
+            _legend(obj, et)
         return False

@@ -2372,10 +2372,15 @@ def test_every_parameter_is_read_by_the_code():
     spec = importlib.util.spec_from_file_location("robustness", os.path.join(tb.ROOT, "tools", "robustness.py"))
     spec.loader.exec_module(importlib.util.module_from_spec(spec))   # robustness test (on demand)
     import truth.propagate  # noqa: F401                               # phase 6: the truth (pass S2)
+    import sim.datalink  # noqa: F401                                  # datalink.uplink_*: read at import (read only)
+    import sim.rv_link  # noqa: F401                                   # rv.lost_selfdestruct_s: read at import (read only)
     import ui.common.sim_view  # noqa: F401                                # phase 6: the 3D views (Scenario Editor)
     ui.common.sim_view.shown_ship_name(None)                         # ownship.name: read when the ship's name is shown
     import ui.common.radar_schematic  # noqa: F401                         # RADAR STATUS: [tool.display] status_*
     import ui.common.maneuver_node  # noqa: F401                           # ... and their manoeuvre node
+    import ui.common.live_events_panel  # noqa: F401                       # tool.display.live_draft_lead_s (Player only)
+    import ui.common.radar_process  # noqa: F401                           # tool.display.radar_box_period_s / radar_drift_period_s
+    import radar.loop.live_load  # noqa: F401                              # tool.loop.cal_processing_cost (imported lazily)
     import ui.common.timeline_window  # noqa: F401                         # step 5.5 B: imported lazily by the Results tab
     import radar.loop.plan  # noqa: F401                                   # 6.4-1: the plan identity of the radar run
     import truth.oracle  # noqa: F401                                  # 6.4-1: the echo oracle

@@ -53,11 +53,10 @@ from radar.plan import optimizer as mo
 from radar.rf import radar_model as rm
 from infra.params import P
 
-from .interface import Echo, Look
+from .interface import C_KMPS, Echo, Look
 from .schedule import parse_plan_ref
 from .tables import LookTables
 
-C_KMPS = 299792.458
 AMB_ON = bool(P.get("tool.loop.range_ambiguity"))              # (user, 13 December 2026) the range ambiguity model
 AMB_MIN_PULSES = int(P.get("tool.loop.ambiguity_min_pulses"))
 STRAY_MAX_LOOKS = int(P.get("tool.loop.stray_max_looks"))

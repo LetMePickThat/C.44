@@ -1,9 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-RE-PLANNING -- the plan of the radar in the loop computed again as the mission is played (rule-based planner P6,
-correction M15 of the plan fixed at t_nav, decision A2 of Documentation/radar/RMPv2_specification.md;
-Documentation/radar/Rule_planner_specification.md).
+RE-PLANNING -- the plan of the radar in the loop computed again as the mission is played.
+
+The Player's model (and headless --model realtime) is the real-time model, RealTimePlans below (RT-6, RT-6b): the live
+plan computed again on triggers at check instants of scenario time and adopted IN PLACE by the running engine
+(radar/rt/play.HotPlans, FastEngine.hot_update -> FastScheduler.adopt): the tasks, looks, confirmations and tracks in
+progress and the scans' revisit phases go on. The swap path that follows (Replanner, swap_engine, BackgroundReplanner,
+PrecomputedPlans) is the former one, kept for the mission plans and RULES LIGHT online models (headless, and the Player
+when sim.stream.in_player is false) and the tests.
+
+The former path (rule-based planner P6, correction M15 of the plan fixed at t_nav, decision A2 of
+Documentation/radar/RMPv2_specification.md; Documentation/radar/Rule_planner_specification.md):
 
 Until P6 the engine played the exact calculation kept at t_nav for the whole scenario (A2): as the ship turns and the
 bodies move, the plan's ship-frame volumes, sky and lattice drift from the world (M18 measures it). With the
@@ -32,9 +40,10 @@ RT-6b (section 13, 14 December 2026): an update is computed off the play's path 
 instant and adopted at a fixed later instant of scenario time (the lag), the same in the Player and headless; a play
 that gets there first waits.
 
-What a swap does not carry (MVP, to refine): the scheduler's state (the tasks in progress, the revisit phases: the
-new plan starts its scans at t), the confirmations / tracks (out of the MVP, M9); the drift meter (M18) keeps the
-t_nav plan as its reference. Uses radar/ and radar/loop/ only; the mission at t comes from the caller.
+What a swap (the former path) does not carry: the scheduler's state (the tasks in progress, the revisit phases: the
+new plan starts its scans at t); the tracks are kept (gap F: FastEngine.start_at adopts the old engine's tracks). The
+drift meter (M18) keeps the t_nav plan as its reference under both paths. Uses radar/ and radar/loop/ only; the
+mission at t comes from the caller.
 """
 from __future__ import annotations
 
@@ -365,7 +374,9 @@ class RealTimePlans:
         self.lag_min_s = float(P.get(_T + "update_lag_min_s"))
         self.lag_max_s = float(P.get(_T + "update_lag_max_s"))
         self.urgent_dps = float(P.get(_T + "update_urgent_turn_dps"))
-        self.events = sorted(float(t) for t in (change_instants or [])) if P.get(_T + "trigger_ship_events") else []
+        self._ship_events = bool(P.get(_T + "trigger_ship_events"))
+        self.events: List[float] = []
+        self.set_change_instants(change_instants)
         self.speed = float(speed)
         if hot is None:
             from radar.rt.play import HotPlans
@@ -389,6 +400,14 @@ class RealTimePlans:
     @property
     def on(self) -> bool:
         return True
+
+    def set_change_instants(self, instants) -> None:
+        """The own ship's commanded change instants (ship_change_instants of the scenario run): at the start, and again
+        when the operator adds or takes away a manoeuvre or an attitude waypoint during the play (C2, 17 December
+        2026: the trigger "ship" then fires at a live command's instant as at a planned one's; ui/common/
+        radar_process.py; the headless replay the same at each live event injected). Ignored when
+        tool.display.rt.trigger_ship_events is off."""
+        self.events = sorted(float(t) for t in (instants or [])) if self._ship_events else []
 
     # ------------------------------------------------------------------------------------------------ the grid
     def gap_s(self) -> float:

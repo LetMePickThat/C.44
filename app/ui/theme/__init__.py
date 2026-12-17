@@ -9,7 +9,7 @@ rationalised look (Documentation/game_ui/Rationalised_UI_spec.md) or the former 
   otherwise                    the rationalised look
 
   chart(key), mark(colour)  the charts' frame colours and their data colours as drawn (user 9.2-2)
-  apply(app)        the palette, the fonts, the stylesheet, the switches' and overlays' colours, the legends in
+  apply(app)        the palette, the fonts, the stylesheet, the switches' colours and shape, the legends in
                     capitals; nothing in the classic look. Called by each tool right after its QApplication.
   rationalised()    True in the rationalised look (the windows add their menu bar, etc.)
   pick(classic, key)  an inline style of the code: the former one in the classic look, its rationalised
@@ -44,8 +44,6 @@ INLINE = {
                f" border-radius: 0; padding: 2px 10px}}"
                f" QPushButton:hover {{background: {T.WARNING_FILL}}}"
                f" QPushButton:disabled {{color: {T.TEXT_3}; border-color: {T.LINE}}}"),
-    "caution_banner": (f"background: {T.CAUTION_FILL}; color: {T.CAUTION}; border: 1px solid {T.CAUTION};"
-                       f" font-family: {_KEY}; padding: 6px;"),
     "warning_banner": (f"background: {T.WARNING_FILL}; color: {T.WARNING}; border: 1px solid {T.WARNING};"
                        f" font-family: {_KEY}; padding: 6px;"),
     "invalid_field": f"background: {T.WARNING_FILL}; border: 1px solid {T.WARNING};",
@@ -129,6 +127,16 @@ def _palette():
     return pal
 
 
+_look_applied = False                                # apply() ran in the rationalised look (look_applied)
+
+
+def look_applied() -> bool:
+    """True once apply() has put the rationalised look on the application (never in the classic look): the explicit
+    look accessor of the 3D views' options panel (ui/common/view3d.mission_look; audit 3, 17 December 2026: apply()
+    set view3d's module values before)."""
+    return _look_applied
+
+
 def apply(app) -> None:
     """The rationalised look on the application (nothing in the classic look). Before the first window is built."""
     if CLASSIC:
@@ -141,17 +149,14 @@ def apply(app) -> None:
     global _hmi
     _hmi = _stored_hmi()                            # (HMI SIZE, kept between sessions: user 13 December 2026)
     _set_fonts(app)
-    from ui.common import controls as uc             # the switches and the panels over the 3D views
+    from ui.common import controls as uc             # the switches
     uc.Toggle.OFF_COLOR = _qcolor(T.TOGGLE_OFF)     # (on: the view's colour, as before -- user 9.2-1)
     uc.Toggle.SQUARE = True                         # a square track and knob, as the soft keys
-    from ui.common import view3d as _v3
-    _v3.GRID_PACKED = True                          # the columns of keys close together (user, 13 December 2026)
-    _v3.UiSize.COMPACT = True                       # "UI SIZE", no percentage (user, 13 December 2026)
-    _v3.PAIR_BOX = False                            # no box round a pair of settings (user, 13 December 2026)
-    _v3.OPTION_MARGIN = 0                           # the keys flush with the view keys and the titles (user, 13 Dec 2026)
+    global _look_applied                            # the 3D views' options panel in the mission look (view3d.mission_look:
+    _look_applied = True                            # no box round a pair, the columns of keys close together and flush
+    #   with the titles, "UI SIZE" one key; user, 13 December 2026)
     uc.Toggle.BUTTON = True                         # coloured keys, as Truth / Radar / Both (user, 13 December 2026)
-    uc.OVERLAY_STYLES["dark"] = T.OVERLAY
-    app._legends = chrome.Legends(app)
+    app._legends = chrome.Legends(app, polish=False)
     app.installEventFilter(app._legends)
 
 
@@ -161,6 +166,7 @@ def apply(app) -> None:
 HMI_SCALES = (0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0)
 _hmi = 1.0
 _hmi_fits: list = []                                 # [(weak reference to a widget, fit(widget))]
+_fitting = False                                     # set_hmi_scale is calling the fits
 _SETTINGS = ("C44", "Radar HMI")                     # (QSettings, as the mission preparation's own)
 
 
@@ -180,10 +186,12 @@ def _stored_hmi() -> float:
 
 def _set_fonts(app) -> None:
     from PyQt5.QtGui import QFont
+    from ui.common import controls as uc
     from . import qss
     font = QFont(_font_family(T.FONT_UI))
     font.setPointSizeF(T.FONT_PT * _hmi)
     app.setFont(font)
+    uc.std_key_changed()                            # (the standard key measured again at the new font)
     app.setStyleSheet(qss.stylesheet(_hmi))
 
 
@@ -192,6 +200,8 @@ def on_hmi(widget, fit) -> None:
     key or the font); called once now too."""
     import weakref
     fit(widget)
+    if not _fitting:                                 # (the widgets gone: their fits too; not while set_hmi_scale walks
+        _hmi_fits[:] = [(ref, f) for ref, f in _hmi_fits if ref() is not None]   # the list)
     _hmi_fits.append((weakref.ref(widget), fit))
 
 
@@ -217,16 +227,21 @@ def set_hmi_scale(scale: float) -> None:
                     w.setFixedSize(k.width() * (2 if w.main_pair else 1), k.height())
             elif isinstance(w, QAbstractButton) and not isinstance(w, (QCheckBox, QRadioButton)):
                 chrome._standard_size(w)
+    global _fitting
     alive = []
-    for ref, fit in _hmi_fits:
-        w = ref()
-        if w is None:
-            continue
-        try:
-            fit(w)
-        except RuntimeError:                         # (its Qt object deleted)
-            continue
-        alive.append((ref, fit))
+    _fitting = True
+    try:
+        for ref, fit in _hmi_fits:
+            w = ref()
+            if w is None:
+                continue
+            try:
+                fit(w)
+            except RuntimeError:                     # (its Qt object deleted)
+                continue
+            alive.append((ref, fit))
+    finally:
+        _fitting = False
     _hmi_fits[:] = alive
 
 
@@ -234,7 +249,7 @@ def _style():
     """Fusion, its media icons (play, pause, ...) redrawn in the text colour: its own are black, lost on a dark button."""
     from PyQt5.QtCore import QPointF, QRectF, Qt
     from PyQt5.QtGui import QColor, QIcon, QPainter, QPixmap, QPolygonF
-    from PyQt5.QtWidgets import QProxyStyle, QStyle, QStyleFactory
+    from PyQt5.QtWidgets import QProxyStyle, QStyle, QStyleFactory, QWidget
 
     def icon(draw) -> QIcon:
         ic = QIcon()
@@ -270,6 +285,13 @@ def _style():
                     self._cache[which] = icon(drawn[which])
                 return self._cache[which]
             return super().standardIcon(which, option, widget)
+
+        def polish(self, arg):
+            out = super().polish(arg)              # (the QWidget, QApplication and QPalette overloads)
+            if isinstance(arg, QWidget):
+                from . import chrome
+                chrome.polish(arg)                 # the look set at polish time (no longer in the app-wide filter)
+            return out
 
     st = Style(QStyleFactory.create("Fusion"))
     st._cache = {}

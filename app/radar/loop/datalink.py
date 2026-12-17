@@ -104,8 +104,9 @@ class UplinkPicture(LinkPicture):
     {"t_s", "sender", "kind": "state" | "drop", "frame", "r_km", "v_kms", "sigma_r_km", "sigma_v_kms", "identity",
     "level" (UL-LEVEL: the threat level the sender gives the object; absent: none)}
     per sender (a link number, never a truth id), received uplink_latency_s after it was sent. at(t): the latest
-    state of each sender received by t (sender number -> message); summary(t); reset() at a seek. Nothing reads it
-    yet: the tracker does not correlate it with the radar tracks."""
+    state of each sender received by t (sender number -> message); summary(t); reset() at a seek. The display reads
+    it (the friendly objects shown); the tracker holds its own copy (TrackManager.push_uplink, UL-CORR) and
+    correlates it with the radar tracks."""
     KEY = "sender"
 
     def __init__(self, latency_s: float = UL_LATENCY_S) -> None:

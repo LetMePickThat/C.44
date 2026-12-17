@@ -2374,8 +2374,8 @@ def budget(mission: dict, res: dict) -> dict:
                 warn.append(f"face F{k + 1}: {msg} (step 4.1)")
     for a in advice:
         warn.append(a)
-    rules = ([f"search lattice shifted every frame (grid_dithering, step 2.3): the cumulative detection criterion "
-              f"draws the target position in its cell anew at each revisit"] if rm.GRID_DITHERING else [])
+    rules = (["search lattice shifted every frame (grid_dithering, step 2.3): the cumulative detection criterion "
+              "draws the target position in its cell anew at each revisit"] if rm.GRID_DITHERING else [])
     rules += iso.scheduler_rules() + [f"sector {s['id']}: {t}" for s in out_secs for t in s["scheduler_rules"]]
     rules += [f"face F{k + 1}: at most {faces[str(k)]['max_contiguous_tx_thermal_s']:.2f} s of contiguous transmission at "
               f"peak heat, then cooling (cold-plate buffer {rm.face_cooling()['buffer_j'] / 1e6:.2f} MJ, step 4.2)"

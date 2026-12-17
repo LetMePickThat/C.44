@@ -1,8 +1,8 @@
 # Real-time truth: specification (lot RTT-0)
 
 Written 14 December 2026 (lot RTT-0 of `Realtime_architecture_handoff.md`, study only, no code). Status: ACCEPTED by
-the user on 14 December 2026 (values V1-V12 wholesale, all [D], refined by measurement after the MVP). Line numbers are those of HEAD
-3d39135.
+the user on 14 December 2026 (values V1-V12 wholesale, all [D], refined by measurement after the MVP). Code references name the file and the
+function or class (checked against the code on 17 December 2026; the inventory itself was made at HEAD 3d39135).
 
 ## 1. Goal
 
@@ -14,41 +14,45 @@ What this lot does not do: no code, no value in `radar_system.toml`, no test, no
 
 ## 2. Findings (inventory of the readers of `Truth`)
 
-Every reader of `Truth` and every caller of `propagate()` was listed (file:line) and classified by WHEN it reads
+Every reader of `Truth` and every caller of `propagate()` was listed (file and function) and classified by WHEN it reads
 relative to the played instant t: PAST (<= t), PRESENT (state at t, interpolation to the next record), FUTURE
 (beyond t), WHOLE (needs the complete record). The full table is in annex A. The essentials:
 
-1. **The radar engine itself only needs the present.** `FastEngine.advance` (`radar/loop/fastengine.py:647`) judges
-   looks up to `t1 + lookahead_s` (2 r_max / c, ~0.1 s at 15 000 km); the shared helpers (`truth/geometry.py:137
-   states_at`, `Truth.attitude` `truth/propagate.py:436`, `Navigation` `truth/engine.py:65`, `mission_at` `:190`,
-   `sky_at` `:132`) interpolate between the record at or before t and the next one (`sim.log_step_s` = 1 s). The
+1. **The radar engine itself only needs the present.** `FastEngine.advance` (`radar/loop/fastengine.py`) judges
+   looks up to `t1 + lookahead_s` (2 r_max / c, ~0.1 s at 15 000 km); the shared helpers (`states_at` in
+   `truth/geometry.py`, `Truth.attitude` in `truth/propagate.py`, `Navigation`, `mission_at` and
+   `sky_at` in `truth/engine.py`) interpolate between the record at or before t and the next one (`sim.log_step_s` = 1 s). The
    engine's truth horizon is therefore t + lookahead_s + 1 log step. `cms/` never reads the truth.
-2. **What blocks a stream is the set-up done before the play** (all in `sim/radar_run.py prepare`, `:130`):
-   - the journal `.npz` (`truth/engine.py:266 load_journal`) and its whole-run `Geometry` (occultation, block loss,
-     nose, ranges), read by the `Oracle` (`truth/oracle.py:94`) and by the Player's views;
-   - the surfaces table (`sim/radar_run.py:164-202`), `geometry()` over the whole run every second, in blocks;
-   - `duration = t_s[-1]` (the play clock's end, `radar/loop/player.py:717`).
+2. **What blocks a stream is the set-up done before the play** (all in `prepare`, `sim/radar_run.py`):
+   - the journal `.npz` (`load_journal`, `truth/engine.py`) and its whole-run `Geometry` (occultation, block loss,
+     nose, ranges), read by the `Oracle` (`truth/oracle.py`) and by the Player's views;
+   - the surfaces table (`_surfaces_at_fn`, `sim/radar_run.py`), `geometry()` over the whole run every second, in blocks;
+   - `duration = t_s[-1]` (the play clock's end, `PlayClock.tick` in `radar/loop/player.py`).
 3. **Two readers of the radar side look ahead:**
-   - `BackgroundReplanner.poll` (`radar/loop/replan.py:221-236`): `mission_at` up to `tool.loop.replan_period_s`
+   - `BackgroundReplanner.poll` (`radar/loop/replan.py`): `mission_at` up to `tool.loop.replan_period_s`
      (60 s) ahead;
-   - `PrecomputedPlans` (`replan.py:262-316`): plans computed offline from the whole future truth
+   - `PrecomputedPlans` (`radar/loop/replan.py`): plans computed offline from the whole future truth
      (`sim/mission_plans.py`).
    The real-time model (`RealTimePlans`, `HotPlans`, the Player's default since RT-6) reads the present only.
-4. **The Player's display reads the future** (`ui/common/sim_view.py`):
-   - PLN TRAJ, global view (`:5963-5971`, `:4570`) and ship view (`:6069-6072`, `:4663-4692`);
-   - closest approach, Info panel (`:7049-7110`) and data boxes (`_cpa_all` `:5628`);
-   - the encounter drawing (`:6870-6911`);
-   - the event marks (`:3556`, `:4221`, `:4994`) and the slider marks (`:3262-3288`);
-   - ORB VEL in the ship view and the track lead vector (`_ship_coast` `:4631`): the future attitude;
-   - run-wide sizes: `duration()` `:2413`, `_r_far` and `_path_stride` `:2369-2396`, the camera home `:3501-3525`.
+4. **The Player's display reads the future** (`ui/common/sim_view.py`, class `SimView`):
+   - PLN TRAJ, global view (`_frame_global`, `_truth_lines`) and ship view (`_frame_ship`, `_ship_lines` /
+     `_view_records` / `_planned_records`);
+   - closest approach, Info panel (`_cpa`, `_cpa_lines`) and data boxes (`_cpa_all`);
+   - the encounter drawing (`_draw_encounter`);
+   - the event marks (`_compute_markers`, `_marker_events`, `_draw_markers`) and the slider marks
+     (`_fill_events`);
+   - ORB VEL in the ship view and the track lead vector (`_ship_coast`): the future attitude;
+   - run-wide sizes: `duration()`, `_r_far` and `_path_stride` (`show_run`), the camera home
+     (`_build_global`).
 5. **Mission preparation reads the whole truth** (`ui/common/scenario_link.py`, `scene_view.py`, `prep_tab.py`,
    `radar/estimate/time_profile.py`, `sim/mission_plans.py`): it is not the Player; it keeps the batch path.
-6. **Two processes, two copies.** The Player's GUI loads the journal (`ui/radar/player_window.py:258`) and the radar
-   engine process loads it again (`ui/common/radar_process.py:115` -> `rr.prepare`). The engine process drives the
-   clock (`PlayClock.tick`, `player.py:717`); the GUI follows `radar.t` (`sim_view._tick` `:3212`).
-7. **`LiveSim` is already a stream** (`truth/propagate.py:569`):
+6. **Two processes, two copies.** The Player's GUI loads the journal (`ui/gui/player_window.py`,
+   `PlayerWindow._show_truth` -> `engine.load_journal`) and the radar engine process loads it again
+   (`ui/common/radar_process.py`, `run` -> `rr.prepare`). The engine process drives the clock (`PlayClock.tick`,
+   `radar/loop/player.py`); the GUI follows `radar.t` (`SimView._tick`, `ui/common/sim_view.py`).
+7. **`LiveSim` is already a stream** (`truth/propagate.py`):
    - `step()` / `advance_to(t)`; `truth()` returns views of a record that grows;
-   - the record is preallocated at its full size at construction (`:669-683`), so its arrays never move;
+   - the record is preallocated at its full size at construction (`LiveSim.__init__`), so its arrays never move;
    - a checkpoint every `sim.checkpoint_s` (10 s); `checkpoint_before(t)` and `restore(ck)` bring the run back and
      write NaN over the record after the checkpoint;
    - `propagate()` = `LiveSim(sc).run().truth()`: stream and batch are the same computation.
@@ -56,8 +60,8 @@ relative to the played instant t: PAST (<= t), PRESENT (state at t, interpolatio
    len-2 and extrapolate the cubic past the last record; `Truth.attitude` and `_ship_m` hold the last attitude. A
    reader that gets ahead of a growing record does not fail: it is quietly wrong. The stream must make that
    impossible (section 3.4).
-9. **Remnants of the live front of 8 November** (`sim_view._run_complete` `:2203`, always True; comment "L5: the live
-   run grows" `:2388`; `sim/live.resume` called by tests only): hooks to reuse, not a working path.
+9. **Remnants of the live front of 8 November** (`SimView._run_complete`, always True then, since RTT-4 it reads
+   `Truth.complete`; comment "L5: the live run grows" in `SimView.show_run`; `sim/live.resume` called by tests only): hooks to reuse, not a working path.
 
 ## 3. Proposed architecture
 
@@ -102,9 +106,9 @@ TruthStream(sc, shared)          # LiveSim + the incremental Geometry + the surf
 - A worker thread advances `LiveSim` so that `t_avail` stays at `t_engine + lead` (values V1, V2). The numba kernels
   (`truth/fast.py`) release the GIL where they are compiled with `nogil`; to check in RTT-1 (otherwise the worker
   steals time from the engine, measured then).
-- The `Geometry` (`truth/geometry.py:336 geometry(sc, truth, times)`) is computed for each new block of records as
+- The `Geometry` (`geometry(sc, truth, times)`, `truth/geometry.py`) is computed for each new block of records as
   the stream advances, no longer over the whole run at load.
-- The surfaces table (`sim/radar_run.py:164`) is built block by block the same way, ahead by the lead.
+- The surfaces table (`_surfaces_at_fn`, `sim/radar_run.py`) is built block by block the same way, ahead by the lead.
 - `duration`: `meta.duration_s` of the scenario (known before the play); the play ends earlier if the ship is lost,
   when it happens. Without an end date (`meta.duration_s` absent or null, DW-5, section 6.2) `duration` is
   `math.inf`: the stream advances until the ship's loss.
@@ -178,7 +182,7 @@ injected is RTT-5b.
   bodies 2.6 s, 1011 bodies 1.4 s. The test scenarios last 550-20 000 s. If those figures hold per simulated second,
   the stream runs hundreds to thousands of times faster than real time: x100 is not at risk in the usual case.
 - **Risk: big RV salvos.** 128 RVs cost 7.9 s for 90 s simulated (6 December 2026, step C6): x11 only, under x100.
-  The per-RV Python loop `_rv_control` (`truth/propagate.py:898`) dominates. Remedy already identified: compile it
+  The per-RV Python loop `LiveSim._rv_control` (`truth/propagate.py`) dominates. Remedy already identified: compile it
   (numba). To do in RTT-1 only if the measurement confirms it on the salvo scenario.
 - Event injection: at most `checkpoint_s + lead` (10 + 10 s) simulated seconds recomputed, i.e. milliseconds to tens
   of milliseconds in the usual case (the salvo case: ~2 s, to measure).
@@ -208,7 +212,7 @@ Findings:
 - Ships alone and a few RVs: x300 to x7800, far above x100.
 - **Many guided RVs (MASS_RAID, the 128 salvo): x15-x18 on average and about x1 at the worst chunk** (close to 1 s of
   wall time per simulated second while the salvo flies). The truth alone cannot hold x100 there, nor x10; an event
-  restart costs ~1-1.4 s. The per-RV Python loop (`_rv_control`, `truth/propagate.py:898`) is the known culprit
+  restart costs ~1-1.4 s. The per-RV Python loop (`LiveSim._rv_control`, `truth/propagate.py`) is the known culprit
   (step C6). **Compiling the RV guidance (numba) becomes a prerequisite of the stream**, to put first in RTT-1.
 - Profile (RTT-1a task 1, `tools/rtt_profile_rv.py`, MASS_RAID 700 s, cProfile): `_rv_control` 82.4 s of 85.1 s
   (97 %), of which `_rv_command` 39 s and `_nose_goal` 24 s; 1.9 million small numpy calls on 3-vectors. The whole
@@ -471,45 +475,45 @@ Shared helpers (they set the look-ahead of almost every reader):
 
 | Helper | Fields | Class |
 |---|---|---|
-| `truth/geometry.py:137 states_at` | `t_s`, `r_km`/`v_kms` at k, k+1, `t_appear_s`, `t_impact_s` | PRESENT +1 record; extrapolates silently past the end |
-| `geometry.py:216 ship_states_many` | the same, row 0 | PRESENT +1 |
-| `propagate.py:436 Truth.attitude` | `att_t_s`, `att_q` k, k+1 | PRESENT +1; holds the last attitude past the end |
-| `geometry.py:165 _ship_m`, `:169 ship_rate_dps`, `:178 array_state`, `:187 ship_m_many` | `att_q` | PRESENT +1 |
-| `geometry.py:336 geometry(times)` | everything at `times` (all of `t_s` by default) | PRESENT per instant / WHOLE |
-| `geometry.py:686 lazy_geometry` | whole arrays | WHOLE (editor) |
-| `engine.py:65 Navigation.state/message/many` | the helpers | PRESENT +1 (PAST with nav latency) |
-| `engine.py:80 Navigation.times`, `:116 series` | `t_s[-1]` | WHOLE |
-| `engine.py:132 sky_at`, `:190 mission_at` | the helpers | PRESENT +1 |
-| `engine.py:237 save_journal`, `:266 load_journal`, `:314 summary` | everything | WHOLE |
+| `truth/geometry.py` `states_at` | `t_s`, `r_km`/`v_kms` at k, k+1, `t_appear_s`, `t_impact_s` | PRESENT +1 record; extrapolates silently past the end |
+| `truth/geometry.py` `ship_states_many` | the same, row 0 | PRESENT +1 |
+| `truth/propagate.py` `Truth.attitude` | `att_t_s`, `att_q` k, k+1 | PRESENT +1; holds the last attitude past the end |
+| `truth/geometry.py` `_ship_m`, `ship_rate_dps`, `array_state`, `ship_m_many` | `att_q` | PRESENT +1 |
+| `truth/geometry.py` `geometry(times)` | everything at `times` (all of `t_s` by default) | PRESENT per instant / WHOLE |
+| `truth/geometry.py` `lazy_geometry` | whole arrays | WHOLE (editor) |
+| `truth/engine.py` `Navigation.state/message/many` | the helpers | PRESENT +1 (PAST with nav latency) |
+| `truth/engine.py` `Navigation.times`, `Navigation.series` | `t_s[-1]` | WHOLE |
+| `truth/engine.py` `sky_at`, `mission_at` | the helpers | PRESENT +1 |
+| `truth/engine.py` `save_journal`, `load_journal`, `summary` | everything | WHOLE |
 
 By subsystem:
 
 | Where | Reader | Class |
 |---|---|---|
-| `truth/oracle.py:94 look`, `:157 candidates`, `:189 _body_matrix` | helpers + journal `Geometry` at the nearest record | PRESENT; depends on the whole-run `Geometry` |
-| `truth/radar_drift.py:38-60` | `attitude`, `sky_at` | PAST / PRESENT |
-| `sim/run.py:49-58` | `propagate`, `geometry(all)`, `save_journal` | WHOLE (journal producer) |
-| `sim/radar_run.py:130-135 prepare` | `load_journal`, `Oracle`, `Navigation`, `t_s[-1]` | WHOLE |
-| `sim/radar_run.py:164-202 _surfaces_at_fn` | `geometry()` every 1 s over the run, blocks of 2000 | WHOLE, built before the play |
-| `sim/radar_run.py:248-254 mission_at_fn` | `mission_at(t)` | PRESENT |
-| `sim/document.py:144-158`, `ui/common/scenario_tab.py:1036-1068` | `propagate` up to t, `mission_at(t)` | PAST / PRESENT (already stream-compatible) |
-| `sim/mission_plans.py:83-400` | whole run, plans at every instant | WHOLE / FUTURE |
-| `sim/preview.py:82-404` | `PreviewSim(LiveSim)` to the end | WHOLE (editor) |
-| `sim/live.py:247-267 resume` | checkpoints, `restore(source=)` | edit restart; tests only |
-| `radar/loop/fastengine.py:647`, `:537-583`; `loop/engine.py:136-191` | oracle, candidates, surfaces, nav up to `t1 + lookahead_s` | PRESENT |
-| `radar/loop/pointing.py`, `confirm.py:228`, `track.py`, `ground.py:38-50` | nav, surfaces at cycle / look instants | PRESENT |
-| `radar/loop/replan.py:73-124` (`Replanner`) | nav, `mission_at(t)` | PAST / PRESENT |
-| `radar/loop/replan.py:221-236 BackgroundReplanner.poll` | `mission_at` up to 60 s ahead | FUTURE |
-| `radar/loop/replan.py:262-316 PrecomputedPlans` | offline plans | FUTURE |
-| `radar/loop/replan.py:461-535 RealTimePlans`, `rt/play.py:831 HotPlans.request` | nav, surfaces, `mission_at` at t | PRESENT |
-| `radar/estimate/time_profile.py:62-129` | whole run | WHOLE (mission preparation) |
-| `ui/common/sim_view.py` show_run `:2369`, duration `:2413`, `_build_global` `:3501`, `_fill_events` `:3262`, markers `:3556/4221/4994` | whole run, future events | WHOLE / FUTURE |
-| `sim_view.py` PLN TRAJ `:4570/4663-4692/5963/6069`, CPA `:5628-5732/7049-7110`, encounter `:6783-6911`, `_ship_coast` `:4631` | records after t | FUTURE |
-| `sim_view.py` frames `:5941/5984`, boxes `:5596`, Info `:6991/7146/6913`, RADAR DATA / TAC DISP `:2641-2995`, volumes `:6364`, hold `:3127`, picking / centring | at t, plots and trails in the past | PAST / PRESENT |
-| `ui/radar/player_window.py:249-272`, `sim_view.py:2250-2330` | `load_journal` | WHOLE |
-| `ui/common/radar_process.py:115-127` | `rr.prepare`, `DriftMeter` | WHOLE at set-up, then PRESENT |
+| `truth/oracle.py` `Oracle.look`, `Oracle.candidates`, `Oracle._body_matrix` | helpers + journal `Geometry` at the nearest record | PRESENT; depends on the whole-run `Geometry` |
+| `truth/radar_drift.py` `DriftMeter` | `attitude`, `sky_at` | PAST / PRESENT |
+| `sim/run.py` `run` | `propagate`, `geometry(all)`, `save_journal` | WHOLE (journal producer) |
+| `sim/radar_run.py` `prepare` | `load_journal`, `Oracle`, `Navigation`, `t_s[-1]` | WHOLE |
+| `sim/radar_run.py` `_surfaces_at_fn` | `geometry()` every 1 s over the run, blocks of 2000 | WHOLE, built before the play |
+| `sim/radar_run.py` `mission_at_fn` | `mission_at(t)` | PRESENT |
+| `sim/document.py` `mission_for_calc`, `ui/common/scenario_tab.py` `ScenarioTab.export_mission` | `propagate` up to t, `mission_at(t)` | PAST / PRESENT (already stream-compatible) |
+| `sim/mission_plans.py` (the module, `world` to `compute`) | whole run, plans at every instant | WHOLE / FUTURE |
+| `sim/preview.py` `PreviewSim`, `preview` | `PreviewSim(LiveSim)` to the end | WHOLE (editor) |
+| `sim/live.py` `resume` | checkpoints, `restore(source=)` | edit restart; tests only |
+| `radar/loop/fastengine.py` `FastEngine.advance`, `FastEngine._round`; `radar/loop/engine.py` `Engine._cycle` | oracle, candidates, surfaces, nav up to `t1 + lookahead_s` | PRESENT |
+| `radar/loop/pointing.py`, `confirm.py` `ConfirmManager.rot`, `track.py`, `ground.py` `GroundGate._surfaces` / `GroundGate.ranges` | nav, surfaces at cycle / look instants | PRESENT |
+| `radar/loop/replan.py` `Replanner` | nav, `mission_at(t)` | PAST / PRESENT |
+| `radar/loop/replan.py` `BackgroundReplanner.poll` | `mission_at` up to 60 s ahead | FUTURE |
+| `radar/loop/replan.py` `PrecomputedPlans` | offline plans | FUTURE |
+| `radar/loop/replan.py` `RealTimePlans`, `radar/rt/play.py` `HotPlans.request` | nav, surfaces, `mission_at` at t | PRESENT |
+| `radar/estimate/time_profile.py` `sample_instants`, `evaluate_instant` | whole run | WHOLE (mission preparation) |
+| `ui/common/sim_view.py` `SimView.show_run`, `duration`, `_build_global`, `_fill_events`, markers `_compute_markers` / `_marker_events` / `_draw_markers` | whole run, future events | WHOLE / FUTURE |
+| `sim_view.py` PLN TRAJ `_truth_lines` / `_ship_lines` / `_planned_records` / `_frame_global` / `_frame_ship`, CPA `_cpa_all` to `_cpa_now`, `_cpa` / `_cpa_lines`, encounter `_track` to `_draw_encounter`, `_ship_coast` | records after t | FUTURE |
+| `sim_view.py` frames `_frame_global` / `_frame_ship`, boxes `_box_texts`, Info `_show_info` / `_show_ship_info` / `_show_multitrack_info`, RADAR DATA / TAC DISP `_ship_points` to `_draw_conf_looks`, volumes `_draw_volumes`, hold `_hold_refresh`, picking / centring | at t, plots and trails in the past | PAST / PRESENT |
+| `ui/gui/player_window.py` `PlayerWindow._show_truth`, `sim_view.py` `SimView.open_journal`, `SimView._calc_finished` | `load_journal` | WHOLE |
+| `ui/common/radar_process.py` `run` | `rr.prepare`, `DriftMeter` | WHOLE at set-up, then PRESENT |
 | `ui/common/scenario_link.py`, `scene_view.py`, `prep_tab.py` | whole run | WHOLE (mission preparation) |
-| `ui/common/maneuver_node.py:168-439` | future records | FUTURE (editor only) |
-| `sim_view.py:523-531 propagate_job / run_job` | - | no caller found |
+| `ui/common/maneuver_node.py` `NodeTool` (`_start` to `_base_path`) | future records | FUTURE (editor only) |
+| `sim_view.py` `propagate_job` / `run_job` | - | no caller found (both removed since) |
 | `cms/`, `infra/` | - | no truth access |
 | `tools/` (b1e_live_cost, engine_profile, fast_engine_speed, ...) | `propagate` / `rr.prepare` | WHOLE (measurement scripts) |

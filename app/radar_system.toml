@@ -1122,9 +1122,10 @@ radar_false_alarms = false     # Player, radar display keys at start (user, 14 D
 status_load_warn = 0.80         # Player, RADAR STATUS (schematic, table, V2): a load (transmit time per band, processing, memory traffic) shown amber (warning) from this fraction (moved out of the code 14 Dec 2026, value of 13 Dec 2026, D)
 status_load_alert = 0.95        # Player, RADAR STATUS: ... and red (alarm) from this fraction (D)
 status_lag_warn_s = 0.5         # Player, RADAR STATUS: the tracks' lag behind the engine step flagged (amber) above this, s (moved out of the code 14 Dec 2026, D)
+perf_log = true   # Radar Mission Player: the perf log of the play (ui/common/player_perf.py, R5m-e: Timed sections per frame, the engine's rows, <work file>.player_perf.txt once a second); true keeps it as before; false: no section timed, nothing written (audit of 17 Dec 2026, P5: a measurement tool, on in normal play) [D, 2026-12-17]
+live_draft_lead_s = 60.0   # Player, ownship manoeuvre dialog (ui/common/live_events_panel.py, N2, user 15 Dec 2026, accepted [D]): a draft placed on the path while 'now' is ticked starts this far after the instant shown (moved out of the code 17 Dec 2026) [s, D, 2026-12-17]
 sim_fps = 60                   # simulator playback: frames per second aimed at (S7, L2, D; user, 30 Oct 2026: at least 30, ideally 60; was 20)
 sim_box_text_s = 0.2            # simulator playback: the data boxes' texts refreshed at most once per this, their places at every frame, s (30 Oct 2026, D)
-sim_auto_max_cells = 2.0e6      # simulator: automatic re-propagation only below rows x steps (S6, V2, D)
 mouse_turn_deg_px = 0.125       # 3D views (mission preparation, results, simulator), mouse rotation (turntable): degrees of azimuth or elevation per pixel of drag, everywhere in the view (user, 30 Oct 2026; halved 11 Dec 2026, was 0.25)
 mouse_wheel_factor = 0.5        # 3D views, wheel zoom: VTK's zoom per wheel notch scaled by this (1: VTK's own; user, 11 Dec 2026: the view's movements made 50 % less sensitive)
 mouse_turn_smooth_ms = 40.0      # 3D views, mouse rotation: the view glides after the mouse with this time constant, ms, turned in fractions of a pixel about 120 times a second instead of whole-pixel jumps at each mouse event; 0: at once, as before (user, 8 Nov 2026)
@@ -1165,6 +1166,37 @@ sim_node_dv_rate = 50.0         # manoeuvre node, impulse: delta-v rate of a han
 sim_node_accel_rate = 1.0       # manoeuvre node, burn: acceleration rate of a handle pulled to its stop, m/s2 per s (user, 29 Oct 2026)
 sim_node_preview_step_s = 5.0   # manoeuvre node: RK4 step of the edited body's real-time path, s (5 s: well under 1 m from the full propagation over 900 s in low orbit) (D)
 sim_view_button_idle = 0.25     # 3D view buttons: opacity of a button's colour while its view is not shown (D, 30 Oct 2026)
+mouse_click_drag_px = 4.0   # 3D views, mouse: a press and release this close is a click, not a drag (moved out of the code: ui/common/camera_util.py CLICK_DRAG_PX, audit 3) [px, D, 2026-12-17]
+mouse_turn_tick_ms = 16   # 3D views, mouse rotation: the glide timer, about 60 turns a second (the monitor rate), one merged render each (audit 3, 17 Dec 2026: was 8 ms, 125 synchronous renders a second) [ms, D, 2026-12-17]
+mouse_turn_rest_px = 0.02   # 3D views, mouse rotation: a glide left with less than this to go ends there (moved out of the code: camera_util TURN_REST_PX) [px, D, 2026-12-17]
+pmiss_play_speeds = [1, 10, 100, 1000]   # mission preparation 3D view: the playback speeds, as the Scenario Editor first ones (moved out of the code: scene_view PLAY_SPEEDS) [D, 2026-12-17]
+pmiss_play_heavy_s = 2.0   # light playback (user, 10 Nov 2026): the volumes, the gauge and the live load rebuilt at most this often while playing, at once on pause; the Player volumes too (moved out of the code: scene_view PLAY_HEAVY_S) [s, D, 2026-12-17]
+pmiss_play_tick_ms = 200   # mission preparation playback: one displayed instant at most this often (the live load: ~50 ms per volume) (moved out of the code: scene_view PLAY_TICK_MS) [ms, D, 2026-12-17]
+pmiss_scenario_pick = 0.6   # mission preparation 3D view: a click within this x the symbol size of its centre picks a linked scenario object (moved out of the code: scene_view SCN_PICK) [D, 2026-12-17]
+pmiss_scenario_arc_deg = 2.0   # mission preparation unit sphere: a trajectory step longer than this is drawn as an arc along it (moved out of the code: scene_view SCN_ARC_DEG) [deg, D, 2026-12-17]
+view_ui_scales = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]   # 3D views, TAC DISP SIZE (user, 29 Oct 2026): the icons and texts of the 3D view x one of these (moved out of the code: view3d UI_SCALES) [D, 2026-12-17]
+view_symbol_px = 42   # 3D views: a tactical symbol on screen at UI size 100 % (user, 30 Oct 2026: 28 x 1.5) (moved out of the code: view3d SYMBOL_PX) [px, D, 2026-12-17]
+view_resize_min_px = 50   # 3D views: a widget height under this is a first layout pass, not a resize by the operator (zoom kept on resize) (moved out of the code: view3d MIN_RESIZE_PX) [px, D, 2026-12-17]
+view_angle_deg = 30.0   # 3D views: the vertical field of view, VTK default kept (user, 12 Dec 2026) (moved out of the code: view3d VIEW_ANGLE_DEG) [deg, D, 2026-12-17]
+sim_node_ring_f = 0.15   # manoeuvre node: the ring radius, x sim_node_px (moved out of the code: maneuver_node RING_F) [D, 2026-12-17]
+sim_node_handle_f = 0.40   # manoeuvre node: a handle's end, x sim_node_px (moved out of the code: maneuver_node HANDLE_F) [D, 2026-12-17]
+sim_node_mark_f = 0.08   # manoeuvre node: a handle marker's radius, x sim_node_px (moved out of the code: maneuver_node MARK_F) [D, 2026-12-17]
+sim_node_pull_f = 0.35   # manoeuvre node: a handle's stop, this x sim_node_px from its rest place (moved out of the code: maneuver_node PULL_F) [D, 2026-12-17]
+sim_node_pick_pad_px = 5.0   # manoeuvre node: a press this near a marker or the ring takes it (moved out of the code: maneuver_node PICK_PAD_PX) [px, D, 2026-12-17]
+sim_node_back_cos = 0.2   # manoeuvre node: a handle pointing away from the camera (cos above this) drawn darker and smaller (moved out of the code: maneuver_node BACK_COS) [D, 2026-12-17]
+sim_node_back_dim = 0.55   # manoeuvre node: such a handle colour x this (moved out of the code: maneuver_node BACK_DIM) [D, 2026-12-17]
+sim_node_back_size = 0.7   # manoeuvre node: such a handle marker x this (moved out of the code: maneuver_node BACK_SIZE) [D, 2026-12-17]
+sim_node_tick_ms = 30   # manoeuvre node: a held handle changes the value at this period (moved out of the code: maneuver_node TICK_MS) [ms, D, 2026-12-17]
+sim_node_box_right_f = 0.55   # manoeuvre node: the data box's top-left corner, x sim_node_px right of the centre (moved out of the code: maneuver_node BOX_RIGHT_F) [D, 2026-12-17]
+sim_node_box_up_f = 0.40   # manoeuvre node: the data box's top-left corner, x sim_node_px above the centre (moved out of the code: maneuver_node BOX_UP_F) [D, 2026-12-17]
+sim_node_icon_sign = 0.5   # manoeuvre node: a handle icon's + or - half width, x the marker radius (moved out of the code: maneuver_node ICON_SIGN) [D, 2026-12-17]
+sky_star_size_px = [5.5, 1.5]   # star background: the brightest stars, magnitude 6.5 (moved out of the code: sky SIZE_PX) [px, D, 2026-12-17]
+sky_size_classes = 8   # star background: point sizes, one actor each (moved out of the code: sky SIZE_CLASSES) [D, 2026-12-17]
+sky_faint = 0.5   # star background: brightness of a magnitude 6.5 star (1 at magnitude 1 and brighter) (moved out of the code: sky FAINT) [D, 2026-12-17]
+status_trend_s = 60.0   # Player, RADAR STATUS: wall time shown by the sparklines (moved out of the code: radar_schematic TREND_S) [s, D, 2026-12-17]
+status_trend_points = 600   # Player, RADAR STATUS: a sparkline's sampling, two kept samples at least status_trend_s / this apart, faster samples merged into the last (audit 3: was a fixed 600-sample buffer) [D, 2026-12-17]
+radar_box_period_s = 0.25   # the engine process sends the rates, latencies, revisit played, loads, track events and data link summary at most this often (wall time) (ui/common/radar_process.py BOX_PERIOD_S; moved from the code, 17 December 2026) [s, D, 2026-12-17]
+radar_drift_period_s = 1.0   # M18: the drift of the world from the plan measured about this often (wall time) in the engine process (ui/common/radar_process.py DRIFT_PERIOD_S; moved from the code, 17 December 2026) [s, D, 2026-12-17]
 
 # The identities' colours of the symbology (tools/gen_symbols.py, its symbols regenerated after a change) and of the
 # objects in the 3D views (points, paths, trails, data boxes); OWNSHIP takes the friendly one. MIL-STD-2525C, its
@@ -1219,6 +1251,22 @@ ship_axes = false
 color = "#d9822b"
 ship_axes = true
 
+# The Player's 3D view (ui/common/sim_view.py): display constants moved out of the code (Player audit, 17 December
+# 2026), values identical to the former literals except path_stride_regrow (new). Display only (tool.display: out of
+# the computation stamp).
+[tool.display.sim]
+alert_color = { value = "#ff8c00", unit = "-", status = "D", source = "sim_view.ALERT_COLOR (former literal), audit fix 17 Dec 2026", date = "2026-12-17" }
+plot_size_px = { value = 6.0, unit = "px", status = "D", source = "sim_view.PLOT_SIZE_PX (former literal)", date = "2026-12-17" }
+confirmed_size_px = { value = 9.0, unit = "px", status = "D", source = "sim_view.CONFIRMED_SIZE_PX (former literal)", date = "2026-12-17" }
+track_size_px = { value = 9.0, unit = "px", status = "D", source = "sim_view.TRACK_SIZE_PX (former literal)", date = "2026-12-17" }
+volume_grey = { value = "#9aa0aa", unit = "-", status = "D", source = "sim_view.VOL_GREY (former literal)", date = "2026-12-17" }
+plan_mark_color = { value = "#4fa8ff", unit = "-", status = "D", source = "sim_view.PLAN_MARK_COLOR (former literal)", date = "2026-12-17" }
+conf_look_color = { value = "#FFD700", unit = "-", status = "D", source = "sim_view.CONF_LOOK_COLOR (former literal)", date = "2026-12-17" }
+radar_box_period_s = { value = 0.25, unit = "s", status = "D", source = "sim_view.RADAR_BOX_PERIOD_S (former literal)", date = "2026-12-17" }
+played_refresh_s = { value = 0.5, unit = "s", status = "D", source = "sim_view._show_radar_box inline 0.5 (played volumes refresh)", date = "2026-12-17" }
+min_idle_ms = { value = 1, unit = "ms", status = "D", source = "sim_view.MIN_IDLE_MS (former literal)", date = "2026-12-17" }
+path_stride_regrow = { value = 1.25, unit = "-", status = "D", source = "new: live record, paths' stride recomputed once the record grew by this factor (was recomputed every 500 ms)", date = "2026-12-17" }
+
 # Volume hold display (Documentation/radar/Volume_hold_display.md, steps H1 + H3; radar/rf/hold.py): a watched volume the
 # radar no longer holds after an attitude change. Display only (tool.display: out of the computation stamp).
 [tool.display.hold]
@@ -1252,6 +1300,7 @@ closing_mps = { value = 1.0, unit = "m/s", status = "D", source = "quick win 2: 
 # stamp (infra/params values_stamp); to move into a [tool.rt] section when the user accepts a new stamp.
 [tool.display.rt]
 library_positions_span = { value = [0.25, 2.0], unit = "-", status = "V", source = "RT-1 (radar/rt/library.py): the Pfa levels solved when a volume library is built, those of the position counts from this low to this high factor x the count at the build's geometry; a level met later is solved then (one solve per candidate, kept)", date = "2026-12-13" }
+library_mem_max = { value = 64, unit = "-", status = "D", source = "audit 17 Dec 2026 (radar/rt/library.py MEM_MAX_LIBRARIES): volume libraries kept in memory per process, the least recently used dropped beyond this (read back from cache/radar/rt/ or rebuilt when asked again: same ranges); the in-memory cache was never cleared while the Player runs", date = "2026-12-17" }
 split_res_deg = { value = 1.0, unit = "deg", status = "V", source = "RT-2 (radar/rt/geometry.face_split): raster of the live face shares and holes of a volume (the planner's split_by_face uses its 0.2 deg raster); the position counts themselves are exact on the planner's lattice", date = "2026-12-13" }
 sky_body_reuse_deg = { value = 0.5, unit = "deg", status = "D", source = "RT-3 (radar/rt/livesky.py, Realtime_pointing_model.md 6 #12): a body's rise layer (its rise at every evaluation direction and sub-point already asked) is kept while the body moved less than this in the ship frame since the layer was made (lever a's value, tool.light.sky_reuse_deg); 0 with sky_body_reuse_dist_pct 0 = a new layer at every move (exact)", date = "2026-12-13" }
 sky_body_reuse_dist_pct = { value = 2.0, unit = "%", status = "D", source = "RT-3 (radar/rt/livesky.py): a body's rise layer is kept while its angular radius (its distance) changed less than this since the layer was made (lever a's value, tool.light.sky_reuse_dist_pct)", date = "2026-12-13" }
@@ -1407,6 +1456,13 @@ cal_phase_face_frac = { value = 0.25, unit = "-", status = "V", source = "RMPv2 
 cal_phase_ku_frac = { value = 0.125, unit = "-", status = "V", source = "RMPv2 engine (spec section 8, Q2): the Ku calibration of a face offset from its S one by this x cal_interval_s (user, 9 December 2026)", date = "2026-12-09" }
 played_rr_percentile = { value = 99.0, unit = "%", status = "V", source = "the revisit played shown and judged at this percentile of its intervals over the window, not their maximum: a few looks skipped made the volume red for good (user, 12 December 2026)", date = "2026-12-12" }
 played_rr_window_s = { value = 10.0, unit = "s", status = "D", source = "the revisit played per volume measured over this last scenario time: per scan position, the time between two search looks on it; median and worst shown on the volume (user, 12 December 2026); reset at a seek", date = "2026-12-12" }
+rate_window_s = { value = 1.0, unit = "s", status = "D", source = "RMPv2 R5-min (M7): the radar layer's per-face rates (looks, detections, false alarms, confirmations) and the RADAR STATUS loads measured over this last scenario time (radar/loop/player.py RATE_WINDOW_S; moved from the code, RT-PERF audit 17 December 2026)", date = "2026-12-17" }
+track_window_s = { value = 60.0, unit = "s", status = "D", source = "gap F: the track openings / losses / drops per minute shown over this last scenario time (radar/loop/player.py TRACK_WINDOW_S; moved from the code, 17 December 2026)", date = "2026-12-17" }
+beam_keep_s = { value = 10.0, unit = "s", status = "D", source = "RMPv2 R5-min (M20): the search and confirmation looks kept this long after their end (scenario time) for the frames to come (radar/loop/player.py BEAM_KEEP_S; moved from the code, 17 December 2026)", date = "2026-12-17" }
+recent_looks_max = { value = 64, unit = "-", status = "D", source = "M18 (user, 10 December 2026): per face, the distinct pointings of the last rate_window_s whose sky noise the drift meter compares (radar/loop/player.py RECENT_LOOKS_MAX; moved from the code, 17 December 2026)", date = "2026-12-17" }
+pace_window_s = { value = 2.0, unit = "s", status = "D", source = "RMPv2 R5-min (M4): x achieved of the play clock measured over this last wall time (radar/loop/player.py PACE_WINDOW_S; moved from the code, 17 December 2026)", date = "2026-12-17" }
+track_vr_open_sigma_kmps = { value = 0.01, unit = "km/s", status = "D", source = "SK-F F2: the radial velocity's 1 sigma of a track at its opening, the Ku confirmation's (10 m/s) (radar/loop/track.py VR_OPEN_SIGMA_KMPS; moved from the code, 17 December 2026)", date = "2026-12-17" }
+cal_processing_cost = { value = [0.0, 0.0, 0.0], unit = "-", status = "D", source = "RADAR STATUS (user, 13 December 2026): the processing cost counted for one calibration dwell (operations, bits, memory bits): none (radar/loop/live_load.py CAL_COST; moved from the code, 17 December 2026)", date = "2026-12-17" }
 rejected_persist_s = { value = 1.0, unit = "s", status = "V", source = "a plot whose confirmation was rejected (in practice the false alarms: the radar does not know which are) shown this long in scenario time, fading (user, 12 December 2026: 1 s, not the 5 s of the others)", date = "2026-12-12" }
 detection_persist_s = { value = 5.0, unit = "s", status = "V", source = "RMPv2 R5-min (M6): a detection of the radar layer shown this long in scenario time, fading (user, 9 December 2026)", date = "2026-12-09" }
 pace_alert_frac = { value = 0.9, unit = "-", status = "V", source = "RMPv2 R5-min (M4): the radar layer's pace badge turns orange when x achieved is below this share of x asked (user, 9 December 2026)", date = "2026-12-09" }

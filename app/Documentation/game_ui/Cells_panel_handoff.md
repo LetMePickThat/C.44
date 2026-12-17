@@ -85,7 +85,7 @@ static inventory read from the scenario, with hooks so that a later model can ch
   see how `radar_status.py` and `radar_schematic.py` handle it). Fonts come from the app font.
 - **Width:** it fits the right column's width; the cells shrink with the width, down to a sensible minimum.
 - **Height:** fixed for a given width, so it does not move the panels under it.
-- **Hooks for a later model:** `set_state(cell, state)`, `set_count(cell, n)`, then a repaint.
+- **Hooks for a later model:** `set_state(cell, state)`, `set_count(cell, n)`, then a repaint (since replaced by `set_cells(inv)`, DW-4 L8; removed 17 December 2026).
 - **Data path:** read the scenario's `cells` block when a scenario is loaded (find how SimView / truth get ownship);
   reset it when another scenario is opened.
 - **Colours:** add the panel's colours to `Documentation/game_ui/Schematic_colors.md` (new section "Cells panel").

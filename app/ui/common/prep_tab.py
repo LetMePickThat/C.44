@@ -6,7 +6,7 @@ real-time 3D view + fast cost estimate (per-face gauges) +
 alerts (incl. redundant watch volumes, radar/plan/redundancy.py) + mission-prep validation. "Calculate" hands a frozen
 copy of the mission to the main window, which runs the optimiser and opens the results tab; the mission stays
 editable (user, 13 November 2026): the results tab is then said outdated (its badge) until the mission is back to the
-one it was computed for; set_locked is kept but no longer called with True.
+one it was computed for (no lock since 13 November 2026; its last code removed 17 December 2026).
 """
 from __future__ import annotations
 
@@ -197,7 +197,6 @@ class PrepTab(QWidget):
         self._saved_sig = self._signature()
         self.file_label = QLabel()
         self.cost_table = ce.load_table()
-        self.locked = False
         self._cur_index: int = -1
         self._updating_form = False
         self._hidden_sectors: set = set()     # id() of the sector dicts whose volume is hidden in 3D
@@ -254,12 +253,6 @@ class PrepTab(QWidget):
         panel.setWidget(inner)
         v = QVBoxLayout(inner)
 
-        self.lbl_locked = QLabel("Mission locked while the results tab is open: close it to edit the mission.")
-        self.lbl_locked.setWordWrap(True)
-        self.lbl_locked.setStyleSheet(theme.pick("background: #e08a1e; color: white; font-weight: bold; padding: 6px;",
-                                                 "caution_banner"))
-        self.lbl_locked.setVisible(False)
-        v.addWidget(self.lbl_locked)
         v.addWidget(self.view.view_panel())         # the view's options, as the Scenario Editor's (pass V2)
         # (user, 29 November 2026) the scan zone and the mission settings in their own window, File > Mission Settings
         ms = QWidget()
@@ -347,25 +340,8 @@ class PrepTab(QWidget):
             QTimer.singleShot(0, self._fit_panel)
         return super().eventFilter(obj, event)
 
-    def set_locked(self, locked: bool) -> None:
-        """Read-only mission while a results tab is open: every editing control is disabled (selecting a sector,
-        showing / hiding volumes, the 3D view, validation and mission export stay available)."""
-        self.locked = locked
-        try:
-            from PyQt5 import sip
-        except ImportError:  # (older PyQt5)
-            import sip
-        if not sip.isdeleted(self.lbl_locked):
-            self.lbl_locked.setVisible(locked)
-        # (user, 11 December 2026: "wrapped C/C++ object of type QWidget has been deleted" when a calculation ended:
-        # a control rebuilt since left its former widget in the list; the deleted ones are dropped)
-        self._edit_widgets = [w for w in self._edit_widgets if not sip.isdeleted(w)]
-        for w in self._edit_widgets:
-            w.setEnabled(not locked)
-
     def _build_global_group(self) -> QWidget:
         box = QWidget()                     # (user, 29 November 2026: no frame nor title in the Mission settings window)
-        self._edit_widgets: List[QWidget] = [box]
         form = QFormLayout(box)
         form.setContentsMargins(0, 0, 0, 0)
         self.sb_eps_min = self._spin(-90, 90, 1, self.mission["global"].get("eps_min_deg", md.GLOBAL_DEFAULTS["eps_min_deg"]))
@@ -384,7 +360,6 @@ class PrepTab(QWidget):
     def _build_mission_settings_group(self) -> QWidget:
         """Step 5.1: mission settings (interim interface: a full HMI replaces it in the global-simulation phase)."""
         box = QWidget()                     # (user, 29 November 2026: no frame nor title in the Mission settings window)
-        self._edit_widgets.append(box)
         form = QFormLayout(box)
         form.setContentsMargins(0, 0, 0, 0)
         self.sb_p_min = self._spin(0.5, 0.9999, 0.01, MISSION_DEFAULTS["confirm_p_min"])
@@ -500,7 +475,6 @@ class PrepTab(QWidget):
         sky of its ship at an instant t (user, 10 November 2026); the navigation is then read only (Unlink: kept,
         editable again)."""
         box = QGroupBox("Flight plan (linked scenario)")       # U1: the mission's flight plan, not another file
-        self._edit_widgets.append(box)
         self._link: Optional[slink.ScenarioLink] = None
         self._link_problem = ""                        # a link of the mission file that could not be opened
         form = QFormLayout(box)
@@ -585,7 +559,7 @@ class PrepTab(QWidget):
 
     def _set_scn_t_and_apply(self, t: float) -> None:
         """"Use this instant": the mission's instant set to the one shown, its navigation and sky applied."""
-        if self._link is None or self.locked:
+        if self._link is None:
             return
         self._set_scn_t(t)
         self._apply_scenario_t()
@@ -687,8 +661,6 @@ class PrepTab(QWidget):
 
     def load_scenario(self, path: Optional[str] = None) -> None:
         """A scenario as the mission's use case: its ship's navigation and sky at t = 0 (then the instant chosen)."""
-        if self.locked:
-            return
         if path is None:
             start = os.path.dirname(self._link.path) if self._link is not None else slink.SCENARIO_DIR
             path, _ = QFileDialog.getOpenFileName(self, "Load a scenario", start, "Scenario (*.json)")
@@ -712,7 +684,7 @@ class PrepTab(QWidget):
 
     def _apply_scenario_t(self) -> None:
         """The mission's navigation and sky: the scenario's ship at t (a change of the mission)."""
-        if self._link is None or self.locked:
+        if self._link is None:
             return
         t = self.sb_scn_t.value()
         try:
@@ -731,8 +703,6 @@ class PrepTab(QWidget):
 
     def unlink_scenario(self) -> None:
         """Forget the scenario: the navigation and the sky shown kept, editable again."""
-        if self.locked:
-            return
         self.mission.pop(slink.LINK_KEY, None)
         self.mission.pop(slink.FLIGHT_PLAN_KEY, None)
         self._scenario_dirty = True
@@ -902,7 +872,6 @@ class PrepTab(QWidget):
         add.addAction("Cap sector", lambda: self._add_sector("cap"))
         add.addAction("Box sector (phi / eps limits)", lambda: self._add_sector("box"))
         self.btn_add_sector = uc.menu_button("+", add, tip="Add a watch sector", arrow=False)
-        self._edit_widgets.append(self.btn_add_sector)
         self.tg_played = uc.Toggle("show effectively played",
                                    tip="Only what the volumes scan: the parts another volume already serves (its need "
                                        "met there: the relief of the fast estimate at the instant shown) taken out, a "
@@ -916,22 +885,18 @@ class PrepTab(QWidget):
         v.addWidget(self.list_sectors)
         self.list_sectors.setContextMenuPolicy(Qt.CustomContextMenu)
         self.list_sectors.customContextMenuRequested.connect(self._sector_menu)
-        delete = QShortcut(QKeySequence.Delete, self.list_sectors, activated=self._delete_sector_unlocked)
+        delete = QShortcut(QKeySequence.Delete, self.list_sectors, activated=self._delete_sector)
         delete.setContext(Qt.WidgetShortcut)
         return box
 
     def _sector_menu(self, pos) -> None:
-        """Right-click on a sector: duplicate or delete it (the mission unlocked)."""
-        if self.locked or self.list_sectors.itemAt(pos) is None:
+        """Right-click on a sector: duplicate or delete it."""
+        if self.list_sectors.itemAt(pos) is None:
             return
         menu = QMenu(self)
         menu.addAction("Duplicate", self._duplicate_sector)
         menu.addAction("Delete", self._delete_sector)
         menu.exec_(self.list_sectors.viewport().mapToGlobal(pos))
-
-    def _delete_sector_unlocked(self) -> None:
-        if not self.locked:
-            self._delete_sector()
 
     def open_mission_settings(self) -> None:
         """File > Mission Settings: the global scan zone and the mission settings (user, 29 November 2026)."""
@@ -944,7 +909,6 @@ class PrepTab(QWidget):
 
     def _build_sector_form_group(self) -> QWidget:
         box = QWidget()                                  # (no frame: the window is the volume's own)
-        self._edit_widgets.append(box)
         v = QVBoxLayout(box)
         top = QFormLayout()
         self.ed_id = QLineEdit()  # a text field (user, 12 November 2026: not a drop-down list)
@@ -1311,12 +1275,12 @@ class PrepTab(QWidget):
         except Exception:  # noqa: BLE001 -- unreadable: not offered
             ok = False
         a_play = menu.addAction(f"Define {name} as played mission plan")
-        a_play.setEnabled(ok and chosen != kind and not self.locked)
+        a_play.setEnabled(ok and chosen != kind)
         a_auto = menu.addAction("Played mission plan: automatic (the newest valid)") if chosen else None
         menu.addSeparator()
         act = menu.addAction(f"Delete the {name} mission plans...")
         running = getattr(self.window(), "calculation_running", lambda: False)()
-        act.setEnabled(not running and not self.locked)
+        act.setEnabled(not running)
         if running:
             act.setToolTip("A calculation is running")
         got = menu.exec_(self.tbl_plans.viewport().mapToGlobal(pos))
@@ -1378,7 +1342,6 @@ class PrepTab(QWidget):
         self.b_run.setPopupMode(QToolButton.MenuButtonPopup)
         self._calc_kind = "rules"                      # rule-based planner P4: the plan by the rules by default,
         self._set_calc_kind("rules")                   # the exact on demand as a benchmark (decision 2)
-        self._edit_widgets.append(self.b_run)
 
     def _update_range_min_text(self) -> None:
         """The empty shortest range shows the default it stands for (range_min_frac x the required range)."""
@@ -2247,8 +2210,6 @@ class PrepTab(QWidget):
             self.list_alerts.addItem(item)
 
     def _on_alert_activated(self, item: QListWidgetItem) -> None:
-        if self.locked:
-            return
         index = item.data(Qt.UserRole)
         if index is None or not 0 <= index < len(self.mission["sectors"]):
             return
@@ -2325,16 +2286,16 @@ class PrepTab(QWidget):
         return uc.confirm_discard(self, "Mission", self.modified, save=self.save, is_modified=lambda: self.modified)
 
     def file_commands(self) -> list:
-        """(text, slot, icon, edits the mission) of the window's menu (user, 11 November 2026: one file, the mission,
+        """(text, slot, icon) of the window's menu (user, 11 November 2026: one file, the mission,
         holding its flight plan, its last exact result and its profile; "Submenu::Command"). Open also takes a CSV
         (a mission shown unsaved)."""
-        return [("New", self.new, "SP_FileIcon", True), ("Open...", self.open, "SP_DialogOpenButton", True),
-                ("Save", self.save, "SP_DialogSaveButton", False),
-                ("Save as...", self.save_as, "SP_DialogSaveButton", False),
-                ("---", None, None, False),
-                ("Mission Settings...", self.open_mission_settings, "SP_FileDialogDetailedView", False),
-                ("Radar configuration::Import...", self.import_radar_config, "SP_DialogOpenButton", True),
-                ("Radar configuration::Export...", self.export_radar_config, "SP_DialogSaveButton", False)]
+        return [("New", self.new, "SP_FileIcon"), ("Open...", self.open, "SP_DialogOpenButton"),
+                ("Save", self.save, "SP_DialogSaveButton"),
+                ("Save as...", self.save_as, "SP_DialogSaveButton"),
+                ("---", None, None),
+                ("Mission Settings...", self.open_mission_settings, "SP_FileDialogDetailedView"),
+                ("Radar configuration::Import...", self.import_radar_config, "SP_DialogOpenButton"),
+                ("Radar configuration::Export...", self.export_radar_config, "SP_DialogSaveButton")]
         # (user, 12 November 2026: "Flight plan from a scenario", "Remove the flight plan" and "Export mission as
         # CSV" removed, not useful: the work file holds the scenario, Open takes a CSV still)
 
@@ -2371,8 +2332,6 @@ class PrepTab(QWidget):
     def import_radar_config(self) -> None:
         """A radar configuration replaces the mission's volumes and settings (its navigation, sky and flight plan
         kept), after confirmation."""
-        if self.locked:
-            return
         os.makedirs(self.RADAR_CONFIG_DIR, exist_ok=True)
         path, _ = QFileDialog.getOpenFileName(self, "Import a radar configuration", self.RADAR_CONFIG_DIR,
                                               "Radar configuration (*.json)")
@@ -2412,12 +2371,12 @@ class PrepTab(QWidget):
         self._update_title()
 
     def new(self) -> None:
-        if self.locked or not self.confirm_discard():
+        if not self.confirm_discard():
             return
         self._load(md.empty_mission(), None)
 
     def open(self) -> None:
-        if self.locked or not self.confirm_discard():
+        if not self.confirm_discard():
             return
         path, _ = QFileDialog.getOpenFileName(self, "Open a mission", slink.SCENARIO_DIR,   # (user, 11 Nov 2026: always)
                                               "Mission (*.json *.csv);;Mission (*.json);;Mission as CSV (*.csv)")
@@ -2468,7 +2427,7 @@ class PrepTab(QWidget):
     def check_external(self) -> None:
         """The work file changed on disk by the Scenario Editor (user, 11 November 2026): its scenario section
         reloaded as the flight plan (the run recomputed if needed); the mission's own edits kept."""
-        if not self.path or not os.path.exists(self.path) or self.locked:
+        if not self.path or not os.path.exists(self.path):
             return
         mtime = os.path.getmtime(self.path)
         if getattr(self, "_disk_mtime", None) is None or mtime == self._disk_mtime:
@@ -2541,7 +2500,7 @@ class PrepTab(QWidget):
 
     def _on_import(self) -> None:
         """A CSV mission (or a JSON one): shown unsaved, with no file (Save asks where)."""
-        if self.locked or not self.confirm_discard():
+        if not self.confirm_discard():
             return
         path, _ = QFileDialog.getOpenFileName(self, "Import a mission", self._dir(), "Mission (*.csv *.json)")
         if not path:

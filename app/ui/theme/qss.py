@@ -25,8 +25,14 @@ from __future__ import annotations
 from . import tokens as T
 
 
+_IMAGES: dict = {}           # _images()'s result, kept for the process (HMI SIZE builds the sheet again)
+
+
 def _images() -> dict:
-    """{name: path} of the images the sheet uses, drawn once into cache/ui/theme/."""
+    """{name: path} of the images the sheet uses, drawn once per process into cache/ui/theme/ (again at the next start:
+    a changed token shows then)."""
+    if _IMAGES:
+        return _IMAGES
     from PyQt5.QtCore import QPointF, Qt
     from PyQt5.QtGui import QColor, QPainter, QPen, QPixmap, QPolygonF
     from infra.paths import cache_path
@@ -68,7 +74,8 @@ def _images() -> dict:
     save("up_off", arrow(T.TEXT_3, True))
     save("right", arrow(T.TEXT_2, False, right=True))
     save("check", check)
-    return out
+    _IMAGES.update(out)
+    return _IMAGES
 
 
 def stylesheet(scale: float = 1.0) -> str:

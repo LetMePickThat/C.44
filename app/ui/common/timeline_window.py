@@ -14,6 +14,7 @@ from __future__ import annotations
 import bisect
 import colorsys
 import math
+from collections import OrderedDict
 from typing import Dict, List, Optional
 
 from PyQt5.QtCore import QPointF, QRectF, Qt, QThread, pyqtSignal
@@ -67,7 +68,24 @@ def pointing_text(e) -> str:
     return head + ":\n  " + "\n  ".join(lines[:8]) + (f"\n  ... +{len(lines) - 8}" if len(lines) > 8 else "")
 
 
-_CACHE: Dict[int, dict] = {}       # replays kept per result for the session (id of the result dict)
+REPLAYS_KEPT = 4                   # replays kept for the session, the latest used (each holds its result alive)
+_CACHE: "OrderedDict[int, tuple]" = OrderedDict()   # id(result) -> (result, replay): the result kept with its replay,
+#                                     so its id cannot be taken by another dict while the entry lives
+
+
+def _cached(result: dict) -> Optional[dict]:
+    hit = _CACHE.get(id(result))
+    if hit is None or hit[0] is not result:
+        return None
+    _CACHE.move_to_end(id(result))
+    return hit[1]
+
+
+def _keep(result: dict, replay: dict) -> None:
+    _CACHE[id(result)] = (result, replay)
+    _CACHE.move_to_end(id(result))
+    while len(_CACHE) > REPLAYS_KEPT:
+        _CACHE.popitem(last=False)
 
 
 class ReplayWorker(QThread):
@@ -81,7 +99,7 @@ class ReplayWorker(QThread):
         self.mission, self.result = mission, result
 
     def run(self) -> None:
-        hit = _CACHE.get(id(self.result))
+        hit = _cached(self.result)
         if hit is not None:
             self.done.emit(hit)
             return
@@ -90,7 +108,7 @@ class ReplayWorker(QThread):
             from radar.plan import optimizer as mo, scheduler as sch
             with ProcessPoolExecutor(max_workers=1, initializer=mo._mark_pool_worker) as ex:
                 rp = ex.submit(sch.replay_task, self.mission, self.result).result()
-            _CACHE[id(self.result)] = rp
+            _keep(self.result, rp)
             self.done.emit(rp)
         except Exception as exc:  # noqa: BLE001 -- shown in the window
             self.failed.emit(f"timeline not replayed: {exc}")

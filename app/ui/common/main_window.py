@@ -5,15 +5,17 @@ MAIN_WINDOW -- the application window (B14, user, 29 October 2026, replaces the 
 menu (the files of the mode shown), the choice of the working mode (the mission preparation, permanent; once a
 calculation has run, the results, closable; the scenario is a separate tool since 29 October 2026,
 ui/gui/scenario_window.py) and the mode's main action on the right ("Calculate"); under it the working area of the
-mode (its other commands where they act: over the 3D view, on the sector list), its state in the status bar. The mission is locked while the results are open, so the results always describe
-the mission on screen; closing them (after an export prompt if the result was never exported) makes it editable
-again. The exact calculation (radar.plan.optimizer.run) runs on a background thread with a progress dialog and a
-cooperative cancel.
+mode (its other commands where they act: over the 3D view, on the sector list), its state in the status bar. The
+mission stays editable while the results are open (no lock since 13 November 2026): an edit marks the results
+outdated, back to the computed mission they are current again; closing them asks for an export when the result was
+never exported. The exact calculation (radar.plan.optimizer.run) runs on a background thread with a progress dialog
+and a cooperative cancel.
 """
 from __future__ import annotations
 
 import os
 import time
+import traceback
 from typing import List, Optional
 
 from PyQt5.QtCore import QThread, QTimer, pyqtSignal
@@ -28,27 +30,26 @@ from radar.rf import radar_model as rm
 from infra.params import P
 from ui import theme
 from ui.common import controls as uc
+from ui.common.look import GRID_RES_DEG, HEADER_STYLE, MODE_STYLE, PRIMARY_STYLE  # noqa: F401 (also re-exported)
 from ui.common.results_tab import ResultsTab
 from ui.common.prep_tab import PrepTab
 from ui.common.profile_tab import ProfileTab
 
-GRID_RES_DEG = P.get("tool.display.grid_res_deg")   # direction-sphere raster of the 3D views and the fast estimate (shared by both tabs)
 
-
-class OptimizeWorker(QThread):
-    """radar.plan.optimizer.run() in the calculation process (ui/common/calc_process.py), followed from a background
-    thread, with per-sector progress; cancel() stops it at once (user, 11 December 2026: the process and its workers
-    killed, the parts already done kept on disk for a resume)."""
-    progress = pyqtSignal(int, int, str)     # done, total, sector_id just finished
-    finished_ok = pyqtSignal(dict)           # full run() result
+class CalcWorker(QThread):
+    """A calculation in the calculation process (ui/common/calc_process.py), followed from a background thread: the
+    exact calculation (radar.plan.optimizer.run, per-sector progress) or every plan of the mission (sim/mission_plans.
+    compute, progress per instant). call(server, event, cancelled) runs it on calc_process.server(); cancel() stops it
+    at once (user, 11 December 2026: the process and its workers killed, the parts already done kept on disk for a
+    resume)."""
+    progress = pyqtSignal(int, int, str)     # done, total, the part just finished (done -1: a stage begun, its name)
+    finished_ok = pyqtSignal(dict)           # the call's result
     failed = pyqtSignal(str)                 # error message
 
-    def __init__(self, mission: dict, parent=None, progress_file: Optional[str] = None,
-                 checkpoint_dir: Optional[str] = None):
+    def __init__(self, call, what: str, parent=None):
         super().__init__(parent)
-        self.mission = mission
-        self.checkpoint_dir = checkpoint_dir        # (P7: the parts done, for a resume after an interruption)
-        self.progress_file = progress_file          # (the progress of the exact calculation, infra/progress.py)
+        self._call = call
+        self._what = what                        # (the error's prefix: "calculation", "mission plans")
         self._cancelled = False
 
     def cancel(self) -> None:
@@ -59,50 +60,15 @@ class OptimizeWorker(QThread):
 
         def event(kind, *args):
             if kind == "progress":
-                self._on_progress(*args)
+                self.progress.emit(*args)                # (done, total, part)
             elif kind == "stage":
                 self.progress.emit(-1, -1, args[0])
         try:
-            result = calc_process.server().run(self.mission, self.progress_file, self.checkpoint_dir, event,
-                                               lambda: self._cancelled)
+            result = self._call(calc_process.server(), event, lambda: self._cancelled)
         except Exception as exc:  # noqa: BLE001 -- surface any model error to the UI instead of crashing
-            self.failed.emit(f"calculation failed: {exc}")
+            self.failed.emit(f"{self._what} failed: {exc}")
             return
         self.finished_ok.emit(result)
-
-    def _on_progress(self, done: int, total: int, sector_id: str) -> None:
-        self.progress.emit(done, total, sector_id)
-
-
-class MissionPlansWorker(QThread):
-    """Every plan of the mission (sim/mission_plans.compute) in the calculation process: progress per instant,
-    cancel() stops it at once (the instants done kept on disk, the next calculation resumes after them)."""
-    progress = pyqtSignal(int, int, str)
-    finished_ok = pyqtSignal(dict)
-    failed = pyqtSignal(str)
-
-    def __init__(self, path: str, kind: str, parent=None):
-        super().__init__(parent)
-        self.path, self.kind = path, kind
-        self._cancelled = False
-
-    def cancel(self) -> None:
-        self._cancelled = True
-
-    def run(self) -> None:
-        from ui.common import calc_process
-
-        def event(kind, *args):
-            if kind == "progress":
-                self.progress.emit(*args)
-            elif kind == "stage":
-                self.progress.emit(-1, -1, args[0])
-        try:
-            res = calc_process.server().mission_plans(self.path, self.kind, event, lambda: self._cancelled)
-        except Exception as exc:  # noqa: BLE001 -- surfaced to the window
-            self.failed.emit(f"mission plans failed: {exc}")
-            return
-        self.finished_ok.emit(res)
 
 
 TITLE = "Radar Mission Preparation"
@@ -111,13 +77,6 @@ TITLE_V = f"{TITLE} - V{rm.MODEL_VERSION}"     # (user, 13 November 2026: the mo
 WINDOW_SIZE = tuple(int(x) for x in P.get("tool.display.window_size"))   # at start (user)
 FRAME_MARGIN = (16, 48)                          # px kept for the window frame and its title bar
 PREP_TAB, PROFILE_TAB, RESULTS_TAB = range(3)    # the working modes, in order (Profile: option A, 10 Nov 2026)
-MODE_STYLE = theme.pick("QTabBar {qproperty-drawBase: 0} QTabBar::tab {padding: 5px 14px; border: 1px solid #c8c8c8;"
-                        " background: #f6f6f6; margin-right: -1px}"
-                        " QTabBar::tab:selected {background: #2b579a; color: white; border-color: #2b579a}"
-                        " QTabBar::tab:hover:!selected {background: #e6e6e6}", "mode_tabs")
-HEADER_STYLE = theme.pick("#header {border-bottom: 1px solid #d0d0d0}", "header")
-PRIMARY_STYLE = theme.pick("QToolButton {background: #2b579a; color: white; border-radius: 3px; padding: 4px 12px;"
-                           " font-weight: bold} QToolButton:disabled {background: #a0a8b8}", "primary")
 
 
 class MainWindow(QMainWindow):
@@ -128,7 +87,7 @@ class MainWindow(QMainWindow):
         self.resize(*WINDOW_SIZE)                 # fitted to the screen by show_default()
         self.grid = geo.SphereGrid(res_deg=GRID_RES_DEG)
         self.results: Optional[ResultsTab] = None
-        self._worker: Optional[OptimizeWorker] = None
+        self._worker: Optional[CalcWorker] = None
         self._progress_dlg = None                     # gui/calc_progress.CalcProgress while a calculation runs
 
         # (user, 29 October 2026) the scenario is a separate tool (scenario_tool.py, ui/gui/scenario_window.py)
@@ -140,7 +99,7 @@ class MainWindow(QMainWindow):
         self.prep.results_reopened.connect(lambda: self.profile.forget())     # (another mission: its own profile)
         self.prep.title_changed.connect(lambda _n: self._check_outdated())
         self.prep.title_changed.connect(lambda _n: self._refresh_kept())   # (5.7 F1: stale marks follow the edits)
-        self.prep.title_changed.connect(lambda name: self.setWindowTitle(f"{TITLE_V} - {name}"))
+        self.prep.title_changed.connect(self._show_title)
 
         # B14: the header (menu, modes, main action), the working area of each mode, the status bar
         self.menu = QMenu(self)
@@ -163,8 +122,7 @@ class MainWindow(QMainWindow):
         if theme.rationalised():                # File | Tools | Help in a menu bar, as the other tools (ui/theme/chrome)
             from ui.theme import chrome
             file_button.setVisible(False)
-            # (user, 13 December 2026, as the Player: on top of the left column, no longer in the header; each page
-            # has its own left column, the one bar moved to the page shown: _place_keys)
+            # (user, 13 December 2026, as the Player: no longer in the header; shown in the pause menu, Esc)
             self._keys = chrome.install_menu_bar(self, self.menu, lambda: uc.show_about(self, TITLE_V),
                                                  self._open_params, place=lambda bar: None)
         hl.addWidget(self.modes)
@@ -196,17 +154,14 @@ class MainWindow(QMainWindow):
         cl.addWidget(header)
         cl.addWidget(self.work, 1)
         self.setCentralWidget(central)
-        self._hint = None
         if theme.rationalised():
             # as the Player (user, 13 December 2026): no status bar; no start hint at the foot of the preparation's
             # left column (user, 13 December 2026: removed; the foot had no other line, so no foot nor rule at all)
             from ui.theme import chrome
             split = self.prep.splitter
             panel = split.widget(0)
-            holder = chrome.keys_on_column(split, self._keys)        # (File | Tools | Help on top of it)
-            self.prep._keys_holder = holder
-            self.profile._keys_holder = chrome.keys_on_column(self.profile.splitter, self._keys)
-            self._place_keys()
+            holder = chrome.keys_on_column(split)                    # (the column kept reachable when hidden)
+            chrome.keys_on_column(self.profile.splitter)
             split.setStretchFactor(0, 0)
 
             def fit() -> None:                         # the column at the width it needs, the view the rest
@@ -222,9 +177,16 @@ class MainWindow(QMainWindow):
         self._on_mode_changed(PREP_TAB)
         if path:
             self.prep.open_path(path)                     # (a bad file: said, the mission shown kept)
-        self.setWindowTitle(f"{TITLE_V} - {self.prep.file_label.text()}")
-        if self._hint is not None:
-            self._hint.setVisible(self.prep.path is None)
+        self._show_title(self.prep.file_label.text())
+
+    def _show_title(self, name: str) -> None:
+        """The window's title (the model version, the mission file's name) and the pause menu's: the mission
+        preparation always holds a mission (a new one "(not saved)"), so its pause menu is never WAITING FOR MISSION
+        FILE, as before (its title, parsed, always held " - ")."""
+        self.setWindowTitle(f"{TITLE_V} - {name}")
+        if getattr(self, "_keys", None) is not None:
+            from ui.theme import chrome
+            chrome.set_loaded(self, name)
 
     # ------------------------------------------------------------------ B14 header, modes, menu, status bar
     def _add_mode(self, title: str, widget: QWidget, status: List[QWidget], primary: Optional[QWidget]) -> int:
@@ -254,7 +216,6 @@ class MainWindow(QMainWindow):
             return
         mode = self._modes[index]
         self.work.setCurrentWidget(mode["widget"])
-        self._place_keys()
         if mode["widget"] is self.profile:
             self.profile.refresh_availability()
         shown = set(map(id, mode["status"]))
@@ -264,20 +225,10 @@ class MainWindow(QMainWindow):
             if m["holder"] is not None:
                 m["holder"].setVisible(m is mode)
 
-    def _place_keys(self) -> None:
-        """File | Tools | Help on top of the left column of the page shown (every page has one: the preparation's
-        panel, the Profile's commands, the Results' view options), so they stay reachable whatever the page."""
-        if self._keys is None:
-            return
-        holder = getattr(self.work.currentWidget(), "_keys_holder", None)
-        if holder is not None:
-            from ui.theme import chrome
-            chrome.keys_to(holder, self._keys)
-
     def _commands(self) -> list:
         """(text, slot, icon, enabled) of the menu (user, 11 November 2026: one file, the mission, whatever the mode
         shown; the results' exports with the mission's, under Export)."""
-        out = [(t, f, ic, not (e and self.prep.locked)) for t, f, ic, e in self.prep.file_commands()]
+        out = [(t, f, ic, True) for t, f, ic in self.prep.file_commands()]
         if self.results is not None:
             out += [(t, f, ic, True) for t, f, ic in self.results.file_commands()]
         return out
@@ -313,10 +264,9 @@ class MainWindow(QMainWindow):
         ParamsWindow(self).exec_()
 
     def _shortcut(self, cmd: str) -> None:
-        """In the mission preparation Ctrl+N / O / S / Shift+S act on the mission file (pass V3, as the Scenario
-        Editor); in the results Ctrl+S exports them."""
-        current = self.work.currentWidget()
-        getattr(self.prep, cmd)()                         # one file: the mission's, whatever the mode shown
+        """Ctrl+N / O / S / Shift+S act on the mission file whatever the mode shown (pass V3, as the Scenario Editor;
+        one file: the mission's, the results kept in it)."""
+        getattr(self.prep, cmd)()
 
     def show_default(self) -> bool:
         """Show the window at WINDOW_SIZE centred on the available area of its screen (the task bar excluded),
@@ -373,10 +323,12 @@ class MainWindow(QMainWindow):
         self._progress_timer.start(1000)
         # P7 (user, 7 December 2026): each part of the work saved as soon as it is done, next to the mission; a new
         # calculation of the same mission after a cancel, a crash or a closed tool resumes after the last part done
-        self._worker = OptimizeWorker(mission, self, progress_file=pfile, checkpoint_dir=f"{stem}.checkpoints")
+        ckpt = f"{stem}.checkpoints"
+        self._worker = CalcWorker(lambda srv, event, cancelled: srv.run(mission, pfile, ckpt, event, cancelled),
+                                  "calculation", self)
         self._worker.finished.connect(self._progress_timer.stop)
         self._worker.finished.connect(self._resume_estimate)    # (done, failed or cancelled; the window's thread)
-        self._worker.progress.connect(self._on_worker_progress)
+        self._worker.progress.connect(lambda *_a: self._show_progress())   # (a sector done or a stage begun: at once)
         self._worker.finished_ok.connect(lambda result: self._on_worker_finished(mission, result))
         self._worker.failed.connect(self._on_worker_failed)
         self._progress_dlg.cancel_requested.connect(self._worker.cancel)
@@ -406,7 +358,9 @@ class MainWindow(QMainWindow):
         self.prep.view._update_badge()
         self._tracker = None
         self._mp_t0 = time.perf_counter()
-        self._worker = MissionPlansWorker(self.prep.path, kind, self)
+        path = self.prep.path
+        self._worker = CalcWorker(lambda srv, event, cancelled: srv.mission_plans(path, kind, event, cancelled),
+                                  "mission plans", self)
         self._worker.finished.connect(self._resume_estimate)
         self._worker.progress.connect(self._on_mission_plans_progress)
         self._worker.finished_ok.connect(lambda res: self._on_mission_plans_done(kind, res))
@@ -464,10 +418,6 @@ class MainWindow(QMainWindow):
         except Exception:  # noqa: BLE001 -- a view being closed
             pass
 
-    def _on_worker_progress(self, done: int, total: int, sector_id: str) -> None:
-        """A sector done or a mission-level stage begun: the bar shown at once (else every second)."""
-        self._show_progress()
-
     def _show_progress(self) -> None:
         """The bar and its label from the progress file (infra/progress.Tracker): fraction of the work done, the
         parts running and their sub-step, elapsed time, time left."""
@@ -499,7 +449,7 @@ class MainWindow(QMainWindow):
                 from radar.estimate import calibration
                 calibration.record(mission, result)
             except Exception:  # noqa: BLE001 -- the recalibration is a convenience: never blocks the result
-                pass
+                traceback.print_exc()                    # (said on the console, not swallowed)
         self._open_results(mission, result)
 
     def _on_worker_failed(self, message: str) -> None:
@@ -599,10 +549,9 @@ class MainWindow(QMainWindow):
         link = getattr(self.prep, "_link", None)      # the linked scenario at the mission's instant (pass S2)
         if link is not None:
             self.results.view.set_scenario(link, float(mission.get("scenario_link", {}).get("t_s", 0.0)))
-        if self._keys is not None:                    # (its left column, the view's options, with the keys' place)
+        if self._keys is not None:                    # (its left column, the view's options, kept reachable)
             from ui.theme import chrome
-            self.results._keys_holder = chrome.keys_on_column(self.results.splitter, self._keys)
-            self._place_keys()                        # (back to the page shown when the results open hidden)
+            chrome.keys_on_column(self.results.splitter)
         title = "Results" + (" (partial)" if self.results.partial else "")
         index = self._add_mode(title, self.results, [], None)
         self._check_outdated()
@@ -666,14 +615,12 @@ class MainWindow(QMainWindow):
             elif clicked is not b_close:
                 return
         self.modes.setCurrentIndex(PREP_TAB)
-        self._place_keys()                            # (the keys out of the tab before it is deleted)
         self.work.removeWidget(tab)
         del self._modes[index]
         self.modes.removeTab(index)
         tab.view.close_views()
         tab.deleteLater()
         self.results = None
-        self.prep.set_locked(False)              # (no lock since 13 November 2026: kept for an older caller)
 
     def changeEvent(self, event) -> None:
         """Back to the front: the work file re-read if the Scenario Editor changed it (user, 11 November 2026)."""
@@ -683,7 +630,7 @@ class MainWindow(QMainWindow):
             try:
                 self.prep.check_external()
             except Exception:  # noqa: BLE001 -- a convenience: never blocks the tool
-                pass
+                traceback.print_exc()                    # (said on the console, not swallowed)
 
     def closeEvent(self, event) -> None:
         if self.calculation_running():                    # (P6: the progress window is not modal)

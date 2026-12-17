@@ -967,22 +967,35 @@ def test_player_export_to_display(small_plan, tmp_path):
     from radar.loop import fastengine as fe
     from radar.loop import player as lp
     from ui.common.radar_layer import _Mirror
+    from ui.common.radar_process import TrackEncoder
     mission, res = small_plan
     inputs = _fast_inputs(res)
     tp = str(tmp_path / "t.tables.pkl")
     pl = lp.RadarPlayer(lambda: fe.FastEngine(inputs, mission, seed=8, tables_path=tp))
     pl.start_export()
     mir = _Mirror()
+    mir2, enc = _Mirror(), TrackEncoder()           # (RT-PERF P2 / P3: the engine process's own formats)
     t_sent, starts = 0.0, []
     for t in np.arange(0.1, 2.0 + 1e-9, 0.1):
         pl.advance_to(float(t))
         data = {"t": float(pl.t), "export": pl.drain_export()}
+        exp = data["export"]
+        data2 = {"t": data["t"], "export": dict(exp, tracks=enc.encode(exp["tracks"]))
+                 if exp.get("tracks") is not None else exp}
+        b_f, b_du, b_dv, b_k, b_s, b_uv, rng2, c0, c1 = pl.beams_started(t_sent, pl.t, n_max=0, params=True)
+        if len(rng2):
+            data2["beams"] = {"v": 2, "face": np.asarray(b_f, np.int8), "du": np.asarray(b_du, float),
+                              "dv": np.asarray(b_dv, float), "kind": np.asarray(b_k, np.int8),
+                              "sub": np.asarray(b_s, np.int8), "uv": np.asarray(b_uv, float),
+                              "rng": np.asarray(rng2, float), "t0": np.asarray(c0, float), "t1": np.asarray(c1, float)}
         base, d, rng, face, b0, b1 = pl.beams_started(t_sent, pl.t, n_max=0)
         starts.append(b0)
         t_sent = pl.t
         if len(rng):
             data["beams"] = (base, d, rng, face, b0, b1)
         mir.take(data)
+        mir2.take(data2)
+        assert mir2.tracks == mir.tracks and [list(x) for x in mir2.tracks] == [list(x) for x in mir.tracks]
     b0 = np.concatenate(starts)                     # (each look once: as many as the looks started in (0, 2])
     assert len(b0) == len(pl.beams_started(0.0, 2.0, n_max=0)[4]) > 0
     for ta, tb in ((1.0, 1.5), (1.2, 1.2), (1.9, 2.0)):
@@ -992,5 +1005,107 @@ def test_player_export_to_display(small_plan, tmp_path):
         o_w, o_g = np.lexsort(want[1][:, 0, :].T), np.lexsort(got[1][:, 0, :].T)
         assert np.allclose(got[0][o_g], want[0][o_w]) and np.allclose(got[1][o_g], want[1][o_w])
         assert np.allclose(got[2][o_g], want[2][o_w])
+        got2 = mir2.beams_between(ta, tb)               # (the numbers expanded by the display: the same beams)
+        o_2 = np.lexsort(np.asarray(got2[1][:, 0, :], float).T)
+        assert len(got2[2]) == len(want[2]) and np.array_equal(got2[2][o_2], want[2][o_w])
+        assert np.array_equal(np.asarray(got2[1], np.float32)[o_2], want[1].astype(np.float32)[o_w])
+        assert np.array_equal(np.asarray(got2[0], np.float32)[o_2], want[0].astype(np.float32)[o_w])
     assert [(p.t_s, op) for p, op in mir.plots_at(2.0)] == [(p.t_s, op) for p, op in pl.plots_at(2.0)]
     assert all(mir.plot_status(p) == pl.plot_status(p) for p, _op in pl.plots_at(2.0))
+
+
+def test_track_codec_round_trip():
+    """RT-PERF P2 (17 December 2026): the tracks sent as one float array plus the slow fields that changed
+    (ui/common/radar_process TrackEncoder / TrackDecoder) are rebuilt as the same rows, keys in the same order; a row
+    of another shape is sent whole; a track gone is forgotten on both sides."""
+    from ui.common.radar_process import TrackDecoder, TrackEncoder
+
+    def row(tid, t, lvl, probs):
+        return {"track": tid, "t_s": t, "r_km": [1.0 + t, 2.0, 3.0], "v_kmps": [0.1, 0.2, 0.3 * t], "level": lvl,
+                "sigma_deg": 0.01 * t, "sigma_r_km": 0.5, "class_probs": dict(probs),
+                "char": {"rcs_s": (1.0, None, 1), "speed_kmps": 0.3 + t, "sigma_speed_kmps": 0.01}, "mode": "ku"}
+    turns = [[row(1, 0.5, 1, {"a": 1.0}), row(2, 0.5, 2, {})],
+             [row(1, 1.0, 1, {"a": 1.0}), row(2, 1.0, 3, {"b": 0.5}), {"track": 3, "t_s": 1.0, "r_km": None}],
+             [row(2, 1.5, 3, {"b": 0.5})]]
+    enc, dec = TrackEncoder(), TrackDecoder()
+    sent = []
+    for rows in turns:
+        msg = enc.encode(rows)
+        sent.append(sorted(msg["slow"]))
+        got = dec.decode(msg)
+        assert got == rows and [list(x) for x in got] == [list(x) for x in rows]
+        assert [list(x["char"]) for x in got if "char" in x] == [list(x["char"]) for x in rows if "char" in x]
+    assert sent == [[1, 2], [2, 3], []] and set(dec._slow) == {2} and set(enc._sent) == {2}
+
+
+def test_ground_gate_asks_a_failed_sky_sample_again():
+    """C3 (17 December 2026): a sky sample the world could not give is counted, gives no surface for that call and is
+    asked again at the next call (no longer cached as "no surface"); a sample given is cached."""
+    from radar.loop.ground import GroundGate
+    calls = []
+
+    def surf(t):
+        calls.append(t)
+        if len(calls) == 1:
+            raise RuntimeError("truth not computed that far yet")
+        return ()
+    g = GroundGate(surf, step_s=1.0)
+    d = np.array([[1.0, 0.0, 0.0]])
+    assert np.isinf(g.ranges([0.2], d, [0.0])).all() and g.n_errors == 1 and "RuntimeError" in g.last_error
+    assert np.isinf(g.ranges([0.3], d, [0.0])).all() and len(calls) == 2
+    g.ranges([0.4], d, [0.0])
+    assert len(calls) == 2 and g.n_errors == 1
+
+
+def test_look_trusted_and_look_info_room():
+    """RT-PERF P9 (17 December 2026): Look.trusted (the engine's hot path) builds the same look as Look() without its
+    checks; M5: ConfirmManager.info_room drops the oldest half of look_info beyond INFO_MAX, the newest kept."""
+    import types
+    from radar.loop.confirm import ConfirmManager
+    from radar.loop.interface import Look
+    kw = dict(look_id=7, t_s=1.25, face=2, band="Ku", dir_ship=(0.0, 0.6, 0.8), freq_ghz=16.0, pol="V",
+              waveform="A:ku", hpbw_deg=0.4)
+    a, b = Look(**kw), Look.trusted(**kw)
+    assert a == b and hash(a) == hash(b) and repr(a) == repr(b)
+    with pytest.raises(Exception):
+        b.t_s = 2.0
+    cm = types.SimpleNamespace(look_info={k: (float(k), 0.1) for k in range(11)}, INFO_MAX=10)
+    ConfirmManager.info_room(cm)
+    assert list(cm.look_info) == list(range(6, 11))
+
+
+def test_load_meters_cost_the_sources_again_after_an_update(monkeypatch):
+    """C1 / V6.69.0 (17 December 2026): the RADAR STATUS loads (LiveLoad) and the margin reuse meter (radar/rt/play
+    ReuseMeter) cost the sources again when the scheduler's generation moves (FastScheduler.adopt renumbers them in
+    place) or when the scheduler is another one (a restart), never otherwise; radar/loop/live_load.inj_kind tells a
+    Ku track update ("track N" job, or no job) from a confirmation stage."""
+    import types
+    from radar.loop import live_load as lv
+    from radar.rt import play
+    calls = []
+
+    def costs(self, eng):                     # (the costs themselves: the plan's; here only when they are asked)
+        calls.append((type(self).__name__, eng.sched.name, eng.sched.generation))
+        key = (eng.sched, eng.sched.generation)
+        if isinstance(self, lv.LiveLoad):
+            self._src_cost, self._inj_arr, self._sched_id = np.zeros((0, 3)), np.zeros((4, 2, 2, 3)), key
+        else:
+            self._cost, self._inj_arr, self._sid, self._key = np.zeros((0, 5)), np.zeros((4, 2, 2, 3)), [], key
+    monkeypatch.setattr(lv.LiveLoad, "_costs", costs)
+    monkeypatch.setattr(play.ReuseMeter, "_costs", costs)
+    eng = types.SimpleNamespace(sched=types.SimpleNamespace(name="a", generation=0, _jobs={}))
+    ll, rm = lv.LiveLoad(1.0), play.ReuseMeter(window_s=1.0, grid=4)
+
+    def step(t):
+        ll.take(eng, t, {})
+        rm.take(eng, types.SimpleNamespace(t0_s=t - 0.1, t1_s=t, ev={}))
+    step(0.1)
+    step(0.2)
+    eng.sched.generation = 1
+    step(0.3)
+    eng.sched = types.SimpleNamespace(name="b", generation=1, _jobs={})
+    step(0.4)
+    assert [c[1:] for c in calls if c[0] == "LiveLoad"] == [("a", 0), ("a", 1), ("b", 1)]
+    assert [c[1:] for c in calls if c[0] == "ReuseMeter"] == [("a", 0), ("a", 1), ("b", 1)]
+    sch = types.SimpleNamespace(_jobs={1: ("track 3", (1, 0)), 2: ("confirmation", (2, 0))})
+    assert lv.inj_kind(sch, np.array([-1, 1, 2, 5])).tolist() == [1, 1, 0, 0]

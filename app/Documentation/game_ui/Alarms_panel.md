@@ -1,7 +1,8 @@
 # ALARMS column (Player)
 
-User, 13 December 2026. Code: `ui/common/alarms_panel.py`; placed by `ui/gui/player_window.py` as the second column,
-right of the options column.
+User, 13 December 2026. Code: `ui/common/alarms_panel.py`. Was placed by `ui/gui/player_window.py` as the second column,
+right of the options column; since removed from the Player (comment in `ui/gui/player_window.py`: "ALARMS removed,
+ui/common/alarms_panel.py kept unused"): the module is kept but nothing places it.
 
 ## Purpose
 

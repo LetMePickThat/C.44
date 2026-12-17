@@ -12,7 +12,7 @@ application for everything is a V2 matter).
             editor's approximate preview), its mission's volumes, the ship view at start; the 3D view of the editor
             (gui/sim_view.SimView), nothing editable.
   played    the radar layer (ui/common/radar_layer.py): its plan rebuilt in the background when its cache is missing or
-            stale (progress in the status bar), then the clock drives the engine, x1 to x100, x asked / x achieved.
+            stale (progress at the foot of the left column), then the clock drives the engine, x1 to x100, x asked / x achieved.
   output    the display only: the work file is never written.
   live      RTT-3/4 (Realtime_truth_specification.md, user 15 December 2026): with sim.stream.in_player (the default)
             no journal: the engine process propagates the truth as the play goes and shares its look-ahead record
@@ -35,7 +35,8 @@ from PyQt5.QtWidgets import (QActionGroup, QApplication, QFileDialog, QFrame, QH
 from radar.rf import geometry as geo
 from ui import theme
 from ui.common import controls as uc
-from ui.common.main_window import GRID_RES_DEG, HEADER_STYLE
+from ui.common.look import GRID_RES_DEG, HEADER_STYLE
+from ui.theme import chrome
 
 TITLE = "Radar Mission Player"
 MODELS = (("realtime", "Real-time model"), ("mission_plans", "Mission plans"), ("light_online", "RULES LIGHT online"))
@@ -47,6 +48,26 @@ class PlayerWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle(TITLE)
         self.path: Optional[str] = None
+        self._build_view()
+        self._build_panels()
+        header = self._build_menus()
+        split = self._build_columns()
+        central = QWidget()
+        cl = QVBoxLayout(central)
+        cl.setContentsMargins(0, 0, 0, 0)
+        cl.setSpacing(0)
+        cl.addWidget(header)
+        cl.addWidget(split, 1)
+        self.setCentralWidget(central)
+        self._build_foot()
+        QShortcut(QKeySequence.Open, self, activated=self.open)
+        self.view.set_controls_visible(False)            # (the 3D view alone until a mission is opened)
+        if path:
+            self.open_path(path)
+
+    # ------------------------------------------------------------------------------------------------ build
+    def _build_view(self) -> None:
+        """The 3D view (SimView, nothing edited), its view keys at start, the shared record's growth timer (RTT-4)."""
         from ui.common.sim_view import SimView
         self.view = SimView(geo.SphereGrid(res_deg=GRID_RES_DEG), get_path=lambda: self.path)
         self.view.node.enabled = False                  # (nothing edited here)
@@ -58,6 +79,10 @@ class PlayerWindow(QMainWindow):
         self._grow.setInterval(int(round(stream_settings()["display_refresh_ms"])))
         self._grow.timeout.connect(self._grow_truth)
         self._grow_key = None
+
+    def _build_panels(self) -> None:
+        """The launch cells above RADAR STATUS, Info and OWNSHIP MANOEUVRES in a middle column (self.mid), the live
+        events panel wired to the view and the radar."""
         from ui.common.cells_panel import CellsPanel
         self.cells = CellsPanel()                           # the launch cells, above RADAR STATUS (user, 13 December 2026)
         right = self.view.info_panel.layout()
@@ -85,6 +110,11 @@ class PlayerWindow(QMainWindow):
         self.view.launch_track_requested.connect(self.live.open_launch_tracks)   # (RV-5: "Launch RV at T0xx")
         self.view.radar.live_events_changed.connect(self._live_changed)
         self.view.radar.event_refused.connect(lambda msg: QMessageBox.warning(self, TITLE, msg))
+
+    def _build_menus(self) -> QFrame:
+        """File (self.menu), Tools > Radar model (RT-6) and "Add ownship manoeuvre...": in the menu bar of the pause
+        menu (rationalised look), else in the header's File button. Returns the header (hidden in the rationalised
+        look)."""
         self.menu = QMenu(self)
         act = self.menu.addAction("Open mission...", self.open)
         ic = uc.std_icon(self, "SP_DialogOpenButton")
@@ -92,12 +122,14 @@ class PlayerWindow(QMainWindow):
             act.setIcon(ic)
         self.menu.addSeparator()
         from radar.loop.replan import PLAYER_MODEL
-        self.model = PLAYER_MODEL                       # RT-6, [D] #48: the model the radar plays
+        from truth.stream import stream_settings
+        live_truth = bool(stream_settings()["in_player"])     # (V8: the live truth plays the real-time model only)
+        self.model = "realtime" if live_truth else PLAYER_MODEL   # RT-6, [D] #48: the model the radar plays
         self.model_menu = QMenu("Radar model", self)
         grp = QActionGroup(self)
         grp.setExclusive(True)
         self._model_acts = {}
-        for key, text in MODELS:
+        for key, text in (tuple(m for m in MODELS if m[0] == "realtime") if live_truth else MODELS):
             a = self.model_menu.addAction(text)
             a.setCheckable(True)
             a.setChecked(key == self.model)
@@ -114,9 +146,8 @@ class PlayerWindow(QMainWindow):
         self.file_label = QLabel()
         hl.addWidget(self.file_label)
         hl.addStretch(1)
-        if theme.rationalised():                # File | Tools | Help in a menu bar, as the other tools (ui/theme/chrome);
-            from ui.theme import chrome         # the file's name in the status bar, as the other tools
-            header.setVisible(False)
+        if theme.rationalised():                # File | Tools | Help in a menu bar, as the other tools (ui/theme/chrome:
+            header.setVisible(False)            # shown in the pause menu); the file's name in the title
             chrome.install_menu_bar(self, self.menu, lambda: uc.show_about(self, TITLE),   # (on top of the left
                                     place=lambda bar: setattr(self, "_keys", bar))            # column)
         tools = next((a.menu() for a in (getattr(self, "_keys", None).actions() if getattr(self, "_keys", None)
@@ -130,20 +161,22 @@ class PlayerWindow(QMainWindow):
         self._live_act = (tools if tools is not None else self.menu).addAction(   # RTT-5a (B9)
             "Add ownship manoeuvre...", lambda: self.live.open_dialog())
         self._live_act.setEnabled(False)
+        return header
+
+    def _build_columns(self) -> QSplitter:
+        """The left column (options, then Info / OWNSHIP MANOEUVRES), the view, the right column (tactical
+        information) in one splitter, their widths fitted to the screen now and at each HMI SIZE. Returns it."""
         split = QSplitter(Qt.Horizontal)
         # left: the system's and the UI's setting, then Info and OWNSHIP MANOEUVRES (U4-U5, user 15 December 2026:
-        # ALARMS removed, ui/common/alarms_panel.py kept unused), in one block under File / Tools / Help (user, 13
-        # December 2026: the keys' bar over both columns, the second column starting level with 3D VIEW)
+        # ALARMS removed, ui/common/alarms_panel.py kept unused, Info and OWNSHIP MANOEUVRES where it was), the two
+        # columns starting at the top (File / Tools / Help in the pause menu, Esc: user 13 December 2026)
         left = QWidget()
         ll = QHBoxLayout(left)
         ll.setContentsMargins(0, 0, 0, 0)
         ll.setSpacing(0)
-        bar = getattr(self, "_keys", None)
-        if bar is not None and bar.property("pause_menu"):   # (the keys in the pause menu: user 13 December 2026)
-            bar = None
         if theme.rationalised():                         # (the options column alone, the rule between the columns
-            col = QWidget()                              #  from the top, ALARMS level with 3D VIEW: user 13 Dec
-            cv = QVBoxLayout(col)                        #  2026; the keys in the pause menu)
+            col = QWidget()                              #  from the top: user 13 Dec 2026)
+            cv = QVBoxLayout(col)
             cv.setContentsMargins(0, 0, 0, 0)
             cv.setSpacing(0)
             cv.addWidget(self.view.side_panel, 1)
@@ -151,19 +184,11 @@ class PlayerWindow(QMainWindow):
             ll.addWidget(col)
         else:
             ll.addWidget(self.view.side_panel)
-        sep = QFrame()
-        sep.setFixedWidth(1)
-        from ui.theme import tokens as _tk
-        sep.setStyleSheet(f"QFrame {{ border: none; background: {_tk.LINE_2}; }}")
-        ll.addWidget(sep)
+        ll.addWidget(chrome.rule(vertical=True))
         acol = QWidget()
         av = QVBoxLayout(acol)
         av.setContentsMargins(0, 0, 0, 0)
         av.setSpacing(0)
-        if bar is not None:                              # (the keys' height, again at each HMI SIZE)
-            lift = QWidget()
-            theme.on_hmi(lift, lambda w: w.setFixedHeight(bar.sizeHint().height() + 6))
-            av.addWidget(lift)
         av.addWidget(self.mid, 1)
         ll.addWidget(acol)
         self._left = left
@@ -176,61 +201,29 @@ class PlayerWindow(QMainWindow):
         self._split = split
         self._info_least = self.view.info_panel.minimumWidth()   # (the right column's own least width, sim_view)
         if theme.rationalised():
-            from ui.theme import chrome as _ch
-            _ch.rule_handles(split, self.view)           # (the rules meet the dividing lines: user 13 Dec 2026)
+            chrome.rule_handles(split, self.view)        # (the rules meet the dividing lines: user 13 Dec 2026)
         self._fit_columns()                              # now: the least widths fit the screen before the window shows
         QTimer.singleShot(0, self._fit_columns)
-        if theme.rationalised():                         # (again at each HMI SIZE: at once, after the ALARMS' own least
-            theme.on_hmi(split, lambda _s: (self._fit_columns(),          # width, so the window never outgrows its
+        if theme.rationalised():                         # (again at each HMI SIZE: at once, after the columns' own least
+            theme.on_hmi(split, lambda _s: (self._fit_columns(),          # widths, so the window never outgrows its
                                             QTimer.singleShot(0, self._fit_columns)))   # screen; then once laid out)
-        # (the keys on the options column, placed above with ALARMS: user 13 December 2026, option A)
-        central = QWidget()
-        cl = QVBoxLayout(central)
-        cl.setContentsMargins(0, 0, 0, 0)
-        cl.setSpacing(0)
-        cl.addWidget(header)
-        cl.addWidget(split, 1)
-        self.setCentralWidget(central)
-        hint = ("Open a prepared mission (File > Open mission...)" if theme.CLASSIC else
-                "Open a prepared mission (File > Open...)")
+        return split
+
+    def _build_foot(self) -> None:
+        """The radar's state and its progress: at the foot of the left column (rationalised look), else in the status
+        bar."""
         holder = getattr(self, "_column", None)
         if holder is not None:
-            # the scenario's name, the radar's state and the progress at the foot of the left column, no status bar
-            # (user, 13 December 2026: they were alone in the whole bottom line; its height to the columns and view)
-            self._hint = None                     # (no start hint there: user, 13 December 2026; the rule lower)
-            # (user, 13 December 2026: no file name there, the state and its bar on one line, a grey rule above)
-            from ui.theme import tokens as tk
-            rule = QFrame()
-            rule.setFrameShape(QFrame.HLine)
-            rule.setFixedHeight(1)
-            rule.setStyleSheet(f"QFrame {{ border: none; background: {tk.LINE_2}; }}")
-            foot = QWidget()
-            fl = QVBoxLayout(foot)
-            fl.setContentsMargins(4, 4, 4, 4)
-            fl.setSpacing(2)
-            line = QHBoxLayout()
-            line.setSpacing(6)
+            # the radar's state and its progress at the foot of the left column, no status bar, no start hint, no
+            # file name (in the title), a grey rule above (user, 13 December 2026); the state cut to the column,
+            # never widening it
             state, bar = self.view.status_widgets()
-            state.setWordWrap(False)
-            if hasattr(state, "set_elide"):       # (cut to the column, never widening it: the column held its width
-                state.set_elide(True)             # across a load, user 13 December 2026)
-            line.addWidget(state, 1)
-            line.addWidget(bar, 0)
-            fl.addLayout(line)
-            holder.layout().addWidget(rule)
-            holder.layout().addWidget(foot)
+            chrome.column_foot(holder, None, [[(state, 1), (bar, 0)]])
             self.statusBar().hide()
-        else:
-            self._hint = None
-            if theme.rationalised():
-                self.statusBar().addWidget(self.file_label)
+        else:                                            # (the classic look: the former status bar)
             for w in self.view.status_widgets():
                 self.statusBar().addWidget(w)
-            self.statusBar().showMessage(hint)
-        QShortcut(QKeySequence.Open, self, activated=self.open)
-        self.view.set_controls_visible(False)            # (the 3D view alone until a mission is opened)
-        if path:
-            self.open_path(path)
+            self.statusBar().showMessage("Open a prepared mission (File > Open mission...)")
 
     # ------------------------------------------------------------------------------------------------ files
     def open(self) -> None:
@@ -248,23 +241,20 @@ class PlayerWindow(QMainWindow):
         except document.NotPlayable as exc:
             QMessageBox.warning(self, TITLE, f"{os.path.basename(path)} cannot be played:\n\n{exc}")
             return
-        self._model_acts["mission_plans"].setEnabled(state != document.NO_PLANS)
+        if "mission_plans" in self._model_acts:
+            self._model_acts["mission_plans"].setEnabled(state != document.NO_PLANS)
         if state not in ("OK", document.NO_PLANS):
             ans = QMessageBox.question(
                 self, TITLE, f"The mission plans of {os.path.basename(path)} have the verdict "
                 f"{state or 'unknown'}, not OK.\n\nPlay it anyway?", QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
             if ans != QMessageBox.Yes:
                 return
-        self.view.stop_radar()
-        self._live_enabled(False)
-        self.live.set_events([])
-        self.live.set_lines([])
+        self._stop_radar()
         self.path = path
         self.file_label.setText(os.path.basename(path))
         self.setWindowTitle(f"{TITLE} - {os.path.basename(path)}")
+        chrome.set_loaded(self, os.path.basename(path))   # (the pause menu: PAUSED - <file>)
         self.statusBar().clearMessage()
-        if self._hint is not None:
-            self._hint.setVisible(False)
         self.view.set_controls_visible(True)
         self.view.show_info_of(None)                 # (a cell of the former scenario: gone)
         self.cells.set_scenario(sc)
@@ -279,16 +269,36 @@ class PlayerWindow(QMainWindow):
         for k, a in self._model_acts.items():
             a.setChecked(k == model)
         if self.path:
-            self.view.stop_radar()
+            self._stop_radar()
             from truth.stream import stream_settings
             if stream_settings()["in_player"]:          # (RTT-4: the new process's record followed once ready)
-                self._grow.stop()
-                try:
-                    self.view.radar.ready.disconnect(self._show_stream)
-                except TypeError:
-                    pass
-                self.view.radar.ready.connect(self._show_stream)
+                self._follow_stream()
             self.view.start_radar(self.path, model=model)
+
+    def _stop_radar(self) -> None:
+        """The radar stopped before a new start (another file, another model): the live manoeuvres off (offered
+        again once the new radar is ready) and the former run's lines cleared from OWNSHIP MANOEUVRES."""
+        self.view.stop_radar()
+        self._live_enabled(False)
+        self.live.set_lines([])
+
+    @staticmethod
+    def _connect_once(signal, slot) -> None:
+        """slot connected to signal once (a connection left by a former call taken away first)."""
+        PlayerWindow._disconnect(signal, slot)
+        signal.connect(slot)
+
+    @staticmethod
+    def _disconnect(signal, slot) -> None:
+        try:
+            signal.disconnect(slot)
+        except TypeError:                               # (not connected)
+            pass
+
+    def _follow_stream(self) -> None:
+        """RTT-4: the live record shown once the radar is ready (_show_stream), its growth followed then."""
+        self._grow.stop()
+        self._connect_once(self.view.radar.ready, self._show_stream)
 
     def _show_truth(self, sc: dict) -> None:
         """The flight plan's run (the Truth the radar plays against) when it is already on disk; else it is computed
@@ -297,17 +307,13 @@ class PlayerWindow(QMainWindow):
         from sim import document
         from truth import engine
         from truth.stream import stream_settings
-        self._grow.stop()
         if stream_settings()["in_player"]:
-            try:
-                self.view.radar.ready.disconnect(self._show_stream)
-            except TypeError:
-                pass
-            self.view.radar.ready.connect(self._show_stream)
+            self._follow_stream()
             return
+        self._grow.stop()
         npz = engine.journal_paths(document.flight_plan_path(sc))[0]
         if not os.path.exists(npz):
-            self.view.radar.ready.connect(self._show_truth_later)
+            self._connect_once(self.view.radar.ready, self._show_truth_later)   # (once, however many opens)
             return
         sc_run, truth, g, _nav, _meta = engine.load_journal(npz)
         self.view.t = 0.0
@@ -318,10 +324,7 @@ class PlayerWindow(QMainWindow):
 
     def _show_stream(self) -> None:
         """RTT-4: the live record shown once the radar is ready, then followed as it grows."""
-        try:
-            self.view.radar.ready.disconnect(self._show_stream)
-        except TypeError:
-            pass
+        self._disconnect(self.view.radar.ready, self._show_stream)
         got = self.view.radar.truth_views()
         if got is None:
             return
@@ -352,7 +355,7 @@ class PlayerWindow(QMainWindow):
             return
         self._grow_key = key
         _h, truth, g = rd.truth_views()
-        self.view.grow_run(truth, g)
+        self.view.grow_run(truth, g, key=("epoch", int(h["epoch"])))   # (the epoch read above: a seek's rewrite)
 
     def _cells_now(self) -> None:
         """DW-4 L8 (user, 16 December 2026): the launch cells at the instant shown, after the ownship's launches up
@@ -375,16 +378,14 @@ class PlayerWindow(QMainWindow):
     def _live_changed(self) -> None:
         """RTT-5a: the live events in force and the scenario holding them (the view's marks and attitudes)."""
         rd = self.view.radar
-        self.live.set_events(rd.live_events)
         self.live.set_lines(rd.live_lines)           # (RTT-5a3: the scenario's manoeuvres and the live ones)
         if rd.live_sc is not None and self.view.sc is not None:
             self.view.sc = rd.live_sc                # (taken by the next growth of the record: it follows each event)
 
     def _show_truth_later(self) -> None:
-        try:
-            self.view.radar.ready.disconnect(self._show_truth_later)
-        except TypeError:
-            pass
+        """The journal path (sim.stream.in_player false): the flight plan's run, computed by the radar's setup, shown
+        once the radar is ready."""
+        self._disconnect(self.view.radar.ready, self._show_truth_later)
         from sim import run as srun
         if self.path:
             self._show_truth(srun.load_scenario(self.path))

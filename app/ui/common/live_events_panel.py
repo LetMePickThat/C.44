@@ -31,12 +31,13 @@ from typing import Callable, List, Optional
 
 from PyQt5.QtCore import QObject, Qt, pyqtSignal
 from PyQt5.QtGui import QColor
-from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QGroupBox,
-                             QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QStackedWidget,
-                             QVBoxLayout, QWidget)
+from PyQt5.QtWidgets import (QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+                             QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
+from infra.params import P
 from truth import attitude as att
 from truth import live_events as le
+from ui.common.widgets import PlainEventDialog, float_spin as _spin
 from ui.theme import tokens as T
 
 AXES = {"pnr": ("prograde", "normal", "radial"), "rtn": ("radial", "transverse", "normal"),
@@ -44,12 +45,13 @@ AXES = {"pnr": ("prograde", "normal", "radial"), "rtn": ("radial", "transverse",
 KIND_TEXT = {"manoeuvre": "Propulsive", "attitude": "Attitude"}
 INSTANT_FIELD_MAX_S = 1e9    # DW-5c: an instant field's upper bound without an end date (a widget's range, as the
                              # Scenario Editor's scenario_tab._duration; not a model value)
+DRAFT_LEAD_S = float(P.get("tool.display.live_draft_lead_s"))   # N2: a draft placed "now" starts this far ahead, s
+LIST_MAX_PX = 110            # OWNSHIP MANOEUVRES: the list's most height at HMI SIZE 100 %, px (follows HMI SIZE)
 
 
 def field_max(t_max: float) -> float:
     """The upper bound of an instant field: the scenario's end, or INSTANT_FIELD_MAX_S without one (DW-5c)."""
     return float(t_max) if math.isfinite(t_max) else INSTANT_FIELD_MAX_S
-DRAFT_LEAD_S = 60.0          # N2 (user, 15 December 2026, accepted [D]): a draft placed "now" starts this far ahead
 
 
 class ViewNodeHost:
@@ -137,71 +139,30 @@ def editable(line: dict) -> bool:
     return line["kind"] == "manoeuvre" or line["item"]["attitude"].get("type") in le.ATTITUDE_TYPES
 
 
-def _spin(lo: float, hi: float, val: float, dec: int = 2, suffix: str = "") -> QDoubleSpinBox:
-    s = QDoubleSpinBox()
-    s.setRange(lo, hi)
-    s.setDecimals(dec)
-    s.setValue(val)
-    if suffix:
-        s.setSuffix(" " + suffix)
-    return s
-
-
-class AddEventDialog(QDialog):
+class AddEventDialog(PlainEventDialog):
     """A manoeuvre or an attitude waypoint of the ownship (B9); not modal (RTT-5a2): the play goes on, the node may be
     placed in the view. applied(kind, t_asked_s, item) at Apply (the dialog stays open on a refusal of its own)."""
-    applied = pyqtSignal(str, float, dict)
 
     def __init__(self, t_now: float, t_max: float, parent=None, host: Optional[ViewNodeHost] = None,
                  edit: Optional[dict] = None):
-        super().__init__(parent)
-        self.host, self.edit = host, edit
+        super().__init__("Ownship: edit a manoeuvre" if edit else "Ownship: add a manoeuvre", parent)   # (as the
+        self.host, self.edit = host, edit                # pause menu: no title bar, square; user 15 Dec 2026)
         self._draft: Optional[dict] = None               # the node's manoeuvre while it is shown
         self._sync = False                               # (the boxes set from the node: no echo)
-        self.setWindowTitle("Ownship: edit a manoeuvre" if edit else "Ownship: add a manoeuvre")
-        self.setModal(False)
-        self.setAttribute(Qt.WA_DeleteOnClose)
-        from ui.theme import chrome
-        chrome.plain_dialog(self)                        # (as the pause menu: no title bar, square; user 15 Dec 2026)
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(12, 10, 12, 12)
-        head = QLabel(self.windowTitle().upper())        # (its title inside, as the pause menu's)
-        head.setAlignment(Qt.AlignCenter)
-        head.setStyleSheet(f"color: {T.TEXT_2}; background: transparent;")
-        lay.addWidget(head)
+        lay = self.lay
         top = QFormLayout()
         self.kind = QComboBox()
         for k in le.KINDS:
             self.kind.addItem(KIND_TEXT[k], k)
         top.addRow("Kind", self.kind)
-        when = QHBoxLayout()
-        self.now = QCheckBox("now")
-        self.now.setChecked(True)
-        self.t = _spin(0.0, t_max, t_now, 1, "s")
-        self.t.setEnabled(False)
-        self.now.toggled.connect(lambda on: self.t.setEnabled(not on))
-        when.addWidget(self.now)
-        when.addWidget(self.t, 1)
-        top.addRow("Instant", when)
+        top.addRow("Instant", self.instant_row(t_max, t_now))
         lay.addLayout(top)
         self.pages = QStackedWidget()
         self.pages.addWidget(self._propulsive())
         self.pages.addWidget(self._attitude())
         self.kind.currentIndexChanged.connect(self.pages.setCurrentIndex)
         lay.addWidget(self.pages)
-        note = QLabel("The instant played is the first truth step after what the radar has already judged.")
-        note.setWordWrap(True)
-        lay.addWidget(note)
-        self.status = QLabel("")                         # (N3 / N4: the node pushed, a zero vector)
-        self.status.setWordWrap(True)
-        self.status.setStyleSheet(f"color: {T.CAUTION}")
-        lay.addWidget(self.status)
-        bb = QDialogButtonBox()
-        self.bt_apply = bb.addButton("Apply", QDialogButtonBox.AcceptRole)
-        self.bt_discard = bb.addButton("Discard", QDialogButtonBox.RejectRole)
-        bb.accepted.connect(self._apply)
-        bb.rejected.connect(self.reject)
-        lay.addWidget(bb)
+        self.finish()                                    # (the status: N3 / N4, the node pushed, a zero vector)
         if edit is not None:
             self._load(edit)
         for w in (self.m_type, self.m_frame):
@@ -411,12 +372,12 @@ class LiveEventsPanel(QObject):
         self._shown: List[str] = []                      # the keys listed (those still to come at the instant shown)
         self._under: List[str] = []                      # ... and those under way (burns)
         self.dialog: Optional[AddEventDialog] = None     # (one at a time)
-        self.events: List[dict] = []
         self.box = QGroupBox("OWNSHIP MANOEUVRES")
         lay = QVBoxLayout(self.box)
         lay.setContentsMargins(4, 4, 4, 4)
         self.list = QListWidget()
-        self.list.setMaximumHeight(110)
+        from ui import theme
+        theme.on_hmi(self.list, lambda w: w.setMaximumHeight(round(LIST_MAX_PX * theme.hmi_scale())))
         lay.addWidget(self.list)
         row = QHBoxLayout()
         self.bt_add = QPushButton("Add...")
@@ -448,10 +409,6 @@ class LiveEventsPanel(QObject):
         if not on and self.launch_dialog is not None:
             self.launch_dialog.reject()
         self.refresh()
-
-    def set_events(self, events: List[dict]) -> None:
-        """RTT-5a: the live events in force (kept for the callers; the list shows the lines)."""
-        self.events = list(events)
 
     def set_lines(self, lines: List[dict]) -> None:
         """RTT-5a3: the lines of the run (truth/live_events.lines)."""
@@ -487,6 +444,8 @@ class LiveEventsPanel(QObject):
         on = self.bt_add.isEnabled() and ln is not None
         self.bt_cancel.setEnabled(on)
         self.bt_edit.setEnabled(on and editable(ln))
+        if self.launch_dialog is not None:               # (its rounds left after the launches made since it opened)
+            self.launch_dialog.refresh_rounds()
 
     def select_key(self, key: str) -> None:
         """U6: a mark clicked in the view: its line selected (when listed)."""
@@ -529,41 +488,40 @@ class LiveEventsPanel(QObject):
         dlg.finished.connect(lambda _r: setattr(self, "dialog", None))
         dlg.show()
 
-    def open_launch(self, target: Optional[str] = None) -> None:
+    def open_launch(self, target=None) -> None:
         """DW-4 L1/RV-5: the launch dialog (not modal; one at a time: a second call brings the open one forward, its
-        target set when given); target: the body aimed at by default (else the view's selection)."""
-        dlg = self.launch_dialog
-        if dlg is not None:
-            if target is not None and dlg.target.findData(target) >= 0:
-                dlg.target.setCurrentIndex(dlg.target.findData(target))
-            dlg.raise_()
-            dlg.activateWindow()
-            return
-        from ui.common.launch_dialog import LaunchDialog
-        dlg = self.launch_dialog = LaunchDialog(self._sc(), self._t_now, field_max(self._t_max()),
-                                                target if target is not None else self._sel(), self.box.window(),
-                                                tracks=self._track_names(), truth_on=bool(self._truth_on()))
-        dlg.applied.connect(self.add_requested.emit)
-        dlg.finished.connect(lambda _r: setattr(self, "launch_dialog", None))
-        dlg.show()
+        target set when given); target: the body aimed at by default (else the view's selection), or a track
+        reference {"source": "track", "id": n}."""
+        self._launch(target=target)
 
     def _track_names(self) -> List[tuple]:
         """(RV-5) The live radar tracks as (shown name, tracker number) for the dialog's radar group."""
-        from ui.common.sim_view import track_name
+        from ui.common.track_names import track_name
         return [(track_name(n), int(n)) for n in self._tracks()]
 
     def open_launch_tracks(self, tids: list) -> None:
         """(RV-5, KVL-2) "Launch RV at T0xx" (TAC DISP, RADAR DATA): the launch window, its radar group the live
         tracks, the clicked one preselected; one at a time with the other launch window (the open one brought
-        forward). Apply: the same live launch as a truth body's, the target the track's reference."""
-        if self.launch_dialog is not None:
-            self.launch_dialog.raise_()
-            self.launch_dialog.activateWindow()
+        forward, the clicked track selected in it). Apply: the same live launch as a truth body's, the target the
+        track's reference."""
+        self._launch(track=int(tids[0]))
+
+    def _launch(self, target=None, track: Optional[int] = None) -> None:
+        """The launch dialog opened (one at a time), or the open one brought forward with target / track selected
+        when the dialog offers it. target: a truth body or a track reference (None: the view's selection, unless a
+        track is given); track: a radar track's number."""
+        dlg = self.launch_dialog
+        if dlg is not None:
+            dlg.select(target, track)
+            dlg.raise_()
+            dlg.activateWindow()
             return
         from ui.common.launch_dialog import LaunchDialog
-        dlg = self.launch_dialog = LaunchDialog(self._sc(), self._t_now, field_max(self._t_max()), None,
-                                                self.box.window(), tracks=self._track_names(),
-                                                track=int(tids[0]), truth_on=bool(self._truth_on()))
+        if track is None and target is None:
+            target = self._sel()
+        dlg = self.launch_dialog = LaunchDialog(self._sc, self._t_now, field_max(self._t_max()), target,
+                                                self.box.window(), tracks=self._track_names(), track=track,
+                                                truth_on=bool(self._truth_on()))
         dlg.applied.connect(self.add_requested.emit)
         dlg.finished.connect(lambda _r: setattr(self, "launch_dialog", None))
         dlg.show()

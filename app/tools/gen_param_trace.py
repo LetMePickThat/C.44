@@ -39,8 +39,8 @@ DOC_OUT = os.path.join(ROOT, "Documentation", "reference", "Parameter_traceabili
 READS_DIR = os.path.join(ROOT, "tests", ".param_reads")
 # Readers the N3 cannot record: the user interface only (no test mission or test opens a window). Kept by hand.
 UI_READERS = {
-    "ownship.name": {("ui/common/sim_view.py", "shown_ship_name")},
-    "ownship.code": {("ui/common/sim_view.py", "<module>")},
+    "ownship.name": {("ui/common/simview/texts.py", "shown_ship_name")},
+    "ownship.code": {("ui/common/track_names.py", "<module>")},
 }
 LAST_JSON = os.path.join(ROOT, "tests", ".param_trace_last.json")
 TOML_REL = "radar_system.toml"

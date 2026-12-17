@@ -15,29 +15,18 @@ import sys
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication
 
-from main import install_error_dialog, prefer_high_performance_gpu
+from ui import theme                       # (first: it takes --classic-ui out of sys.argv before QApplication reads it)
+from ui.common.app_boot import install_error_dialog, prefer_high_performance_gpu, set_app_id
 
 ICON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "icons", "radar_mission_player.ico")   # (its own, user 11 Dec 2026)
 APP_ID = "TLW.RadarMissionPlayer"
 
 
-def set_app_id() -> None:
-    """The tool's own entry in the taskbar (else Windows groups it under Python's). Best effort."""
-    if sys.platform != "win32":
-        return
-    try:
-        import ctypes
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
-    except Exception:  # noqa: BLE001 -- only the taskbar's icon is lost
-        pass
-
-
 def main() -> int:
     install_error_dialog("Radar Mission Player")
     prefer_high_performance_gpu()
-    set_app_id()
+    set_app_id(APP_ID)                     # (its own taskbar entry, else grouped under Python's)
     app = QApplication(sys.argv)
-    from ui import theme
     theme.apply(app)                       # the rationalised look, or the former one: RADAR_THEME=classic
     app.setWindowIcon(QIcon(ICON))
     from ui.common import controls as uc

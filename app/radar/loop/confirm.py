@@ -27,6 +27,7 @@ engines give the same confirmations.
 """
 from __future__ import annotations
 
+import itertools
 import math
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Tuple
@@ -40,11 +41,10 @@ from radar.plan import scheduler as sch
 from radar.track import tracking as trk
 from infra.params import P
 
-from .interface import Look
+from .interface import C_KMPS, Look
 from .outcome import AMB_ON
 from .schedule import plan_ref
 
-C_KMPS = 299792.458
 K_ML_KU = float(rm.angle_k_tx("Ku"))     # (gap F, a: the Ku confirmation's angle measure)
 RM_CYCLE_S = float(P.get("tool.loop.rm_cycle_s"))
 GATE_CELLS = int(P.get("tool.loop.confirm_gate_cells"))
@@ -53,7 +53,7 @@ MERGE_HPBW = float(P.get("tool.loop.merge_hpbw"))
 KNOWN_SIGMA = float(P.get("tool.loop.confirmed_gate_sigma"))
 KNOWN_RANGE_CELLS = float(P.get("tool.loop.confirmed_gate_range_cells"))
 KNOWN_MEMORY_RR = float(P.get("tool.loop.confirmed_memory_rr"))
-PRIO = (2, 0)                                   # P2 (radar/plan/scheduler.py: confirmation and track initiation)
+PRIO = sch.PRIO_CONFIRM                         # P2 (radar/plan/scheduler.py: confirmation and track initiation)
 CONF_LOOK_ID0 = 10 ** 12                         # the confirmation looks' ids (the search looks' count from 0)
 
 
@@ -378,9 +378,6 @@ class ConfirmManager:
             out.append((face, band, t0, PRIO, j.t_det + sc.latency_s, dur, f"confirmation {j.sid}", run))
         return out
 
-    def pending_cycles(self) -> List[int]:
-        return sorted(set(self.batch) | set(self.next_stage) | set(self.tm.due_ev))
-
     def due(self, k: int) -> bool:
         """Something of the tracks is due at cycle k (the engine flushes then even with no new detection)."""
         return self.tm.due(k)
@@ -446,8 +443,9 @@ class ConfirmManager:
         n_f, e_u, _ = self._face(j.face)
         d = self.rot(t_s).T @ j.d_in
         hp = j.hp_s_deg                                  # (the detection's beam: the same scan to first order)
-        lk = Look(look_id=look_id(), t_s=float(t_s), face=j.face, band="S", dir_ship=tuple(float(x) for x in d),
-                  freq_ghz=sc.f_s, pol="V", waveform=plan_ref(j.sid, j.bin), hpbw_deg=hp)
+        lk = Look.trusted(look_id=look_id(), t_s=float(t_s), face=j.face, band="S",
+                          dir_ship=tuple(float(x) for x in d), freq_ghz=sc.f_s, pol="V",
+                          waveform=plan_ref(j.sid, j.bin), hpbw_deg=hp)
         self.looks.append(lk)
         self._info(lk, j, j.search_dur_s * 10.0 ** (sc.m_touch_db / 10.0))
         st = self.tables.sectors.get(j.sid)
@@ -553,8 +551,9 @@ class ConfirmManager:
             d = self.rot(t).T @ j.d_in
             hp = rm.hpbw_deg(sc.f_ku) / max(float(d @ n_f), 1e-3)
             db = offset_dir(d, n_f, e_u, (sx + cx) * hp, (sy + cy) * hp) if (cx or cy or sx or sy) else d
-            lk = Look(look_id=look_id(), t_s=float(t), face=face, band="Ku", dir_ship=tuple(float(x) for x in db),
-                      freq_ghz=sc.f_ku, pol="V", waveform=f"{j.sid}:ku", hpbw_deg=float(hp))
+            lk = Look.trusted(look_id=look_id(), t_s=float(t), face=face, band="Ku",
+                              dir_ship=tuple(float(x) for x in db), freq_ghz=sc.f_ku, pol="V",
+                              waveform=f"{j.sid}:ku", hpbw_deg=float(hp))
             self.looks.append(lk)
             self._info(lk, j, sc.ku_look_s)
             for e in oracle(lk):
@@ -584,9 +583,19 @@ class ConfirmManager:
         return hit
 
     # ------------------------------------------------------------------------------------------- output
+    INFO_MAX = 200000                   # (look_info entries kept: a headless run never pops them)
+
+    def info_room(self) -> None:
+        """(M5, 17 December 2026) Room in look_info: beyond INFO_MAX entries the oldest half (insertion order: the
+        judging order) dropped, never the looks just judged whose beams the Player has not drawn yet (before: all
+        cleared at once, their beams then drawn to their volume's range). Display only."""
+        n = len(self.look_info)
+        if n > self.INFO_MAX:
+            for k in list(itertools.islice(self.look_info, n - self.INFO_MAX // 2)):
+                del self.look_info[k]
+
     def _info(self, lk: Look, j: "Job", dur_s: float) -> None:
-        if len(self.look_info) > 200000:
-            self.look_info.clear()
+        self.info_room()
         r = float(j.r_km) + 1e-3 * float(j.vr_mps) * (float(lk.t_s) - float(j.t_r))   # (the plot's range at the look)
         self.look_info[int(lk.look_id)] = (max(r, 0.0), float(dur_s))
 

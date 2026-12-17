@@ -2,15 +2,15 @@
 # -*- coding: utf-8 -*-
 """
 SCENE_VIEW -- the 3D coverage view shared by the mission-preparation and results tabs: the display controls (one
-switch per face responsibility zone, show/hide every watch volume, 1:1 scale and its graduated km axes, the view's
-frame, the sky) in the "3D view" panel of the tab's side column, and a PyVista plotter holding the static ship
+switch per face responsibility zone, show/hide every watch volume, the view's frame, the sky, the global view) in
+the "3D view" panel of the tab's side column, and a PyVista plotter holding the static ship
 scene, the face layer and the watch-sector overlays.
 Aligned with the Scenario Editor (user, 10 November 2026, pass V2) through the shared parts of ui/common/view3d.py: the
 black of space and the stars (in the ship frame, only when the mission has a navigation), the options panel in
 sections over two columns with "Recenter view" and "UI size", the right-button turntable (the left button left to
 the labels' drag and, later, to picking).
 A linked scenario (pass S2, ui/common/scenario_link.py) adds its objects at the instant t: their MIL-STD symbols on the
-unit sphere at their direction (in 1:1 scale at their range), their trajectories over t +/- SCN_TRAIL_S in the colour
+unit sphere at their direction, their trajectories over t +/- SCN_TRAIL_S in the colour
 of their identity, their names, and the data box of the object clicked (name, class, identity, range, range rate,
 face).
 "global" (user, 10 November 2026: where the volumes lie in real space): the Scenario Editor's view (ui/common/sim_view.py,
@@ -19,14 +19,14 @@ it: the central body, the orbits, the objects, the ship, and the mission's volum
 place at t, turned by its attitude at t.
 
 The owning tab only says WHAT to draw (set_scene: eps window + one SectorDraw per sector) and which sectors are
-hidden (set_hidden); the view builds the meshes (unit-sphere caps, or true-size volumes in km in 1:1 scale),
-caches them, and renders once per update. The camera always turns about the scene centre (lock_pivot).
+hidden (set_hidden); the view builds the meshes (unit-sphere caps; true-size volumes in km in the global view),
+caches them, and renders once per update. The camera always turns about the scene centre (camera_util.lock_pivot).
 
 Sector labels can be left-dragged off their volume to de-clutter crowded scenes; a thin leader line keeps them
 tied to it, and a double-click snaps a moved label back. PyVista's label actors aren't individually pickable
 (add_point_labels always adds them non-pickable), so hit-testing estimates each label's on-screen box from its
-text instead of querying VTK -- see _label_hit. Dragged positions are in the current coordinate system (km in
-1:1 scale, unit-sphere otherwise) and are cleared on a scale-mode switch (_on_scale_changed).
+text instead of querying VTK -- see _label_hit. Dragged positions are on the unit sphere's scene; a sector no longer
+drawn loses its own.
 
 View frame (step 3.0): everything is drawn in the SHIP frame; the "ICRF" view only places the camera in the inertial
 frame of the mission navigation (set_navigation) and adds the ICRF axes, so the ship appears with its attitude.
@@ -37,12 +37,11 @@ import json
 import math
 import time
 from dataclasses import dataclass
-from functools import lru_cache
 from typing import Dict, Iterable, List, Optional, Set
 
 import numpy as np
 import pyvista as pv
-from PyQt5.QtCore import QObject, QRectF, QTimer, Qt, pyqtSignal
+from PyQt5.QtCore import QRectF, QTimer, Qt, pyqtSignal
 from PyQt5.QtGui import QBrush, QColor, QKeySequence, QPainter, QPen
 from PyQt5.QtWidgets import (QComboBox, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QPushButton, QSlider, QSplitter,
                              QShortcut, QStackedWidget, QVBoxLayout, QWidget)
@@ -52,9 +51,9 @@ from radar.rf import frames
 from radar.rf import geometry as geo
 from radar.rf import radar_model as rm
 from infra.params import P
+from ui.common import camera_util as cu
 from ui.common import controls as uc
-from ui.common import view3d as v3                     # (used inside functions only: view3d imports this module)
-from ui.common.widgets import DecimalSpinBox
+from ui.common import view3d as v3
 from truth import scenario as scn
 
 ICRF_AXES = (("X", "X (node of the equator)"), ("Y", "Y"), ("Z", "Z (pole)"))   # the view frame's axes (H3)
@@ -63,26 +62,31 @@ LABEL_ASKED = "#a8aeb8"        # the 3D label's first line: what is asked (grey;
 PLAYED_FULL_SHARE = 0.995                     # "show effectively played": a volume served at least this much hidden
 LABEL_OK, LABEL_NOK = "#1e7d45", "#e0574f"   # its second line: the worst range and the revisit achieved
                                                # (green darkened 12 Nov 2026, user: unreadable on the gauge's green)
+from ui.theme import tokens as _tk
 from ui.theme.tokens import VIEW_TEXT_PX as _TEXT_PX   # (one size for every text of the view: user 13 Dec 2026)
 SECTOR_LABEL_FONT_SIZE = _TEXT_PX   # shared by _build_sectors (draws) and _label_hit (estimates the on-screen box), x UI size
 SELECTED_LINE_W = 5            # the selected volume's / face's outline width, px (5.5 E1, user 13 Nov 2026: Q5 (a))
 RIGHT_COLUMN_PAD_PX = 10      # margin on the right of the column's elements (user, 29 November 2026)
 BADGE_COLUMN_H_PX = 34       # height of the estimate badge in the right column (user, 29 November 2026)
 RIGHT_COLUMN_START_PX = 320   # the live load + Diagnosis column's width at start (user, 29 Nov 2026; then the mouse)
-DIAGNOSIS_START_PX = 230       # the live load + Diagnosis panel's height at start (5.5 A; then set with the mouse)
-FACE_OUTLINE_COLOR = "#9aa0aa"   # the zones' outlines, light on the black of space (view3d.MUTED_COLOR)
+FACE_OUTLINE_COLOR = _tk.VIEW_MUTED   # the zones' outlines, light on the black of space (view3d.MUTED_COLOR)
 SCN = "scn_"                     # the linked scenario's actors (pass S2)
-PLAY_SPEEDS = (1, 10, 100, 1000)                 # the playback's speeds (as the Scenario Editor's first ones)
-PLAY_HEAVY_S = 2.0                               # light playback (user, 10 November 2026): the volumes, the gauge and the
-#   live load rebuilt at most this often while playing (D), at once on pause; never during a slider drag (on release)
-PLAY_TICK_MS = 200                               # one displayed instant at most this often (the live load: ~50 ms per volume)
+PLAY_SPEEDS = tuple(int(x) for x in P.get("tool.display.pmiss_play_speeds"))   # the playback's speeds (as the
+#   Scenario Editor's first ones)
+PLAY_HEAVY_S = float(P.get("tool.display.pmiss_play_heavy_s"))   # light playback (user, 10 November 2026): the volumes,
+#   the gauge and the live load rebuilt at most this often while playing (D), at once on pause; never during a slider
+#   drag (on release); the Player's volumes too (sim_view)
+PLAY_TICK_MS = int(P.get("tool.display.pmiss_play_tick_ms"))   # one displayed instant at most this often (the live
+#   load: ~50 ms per volume)
 LOAD_OK, LOAD_HIGH, LOAD_OVER = "#3cb371", "#e08a1e", "#c0392b"   # the live load: under the ceiling, at it, above 100 %
 LOAD_BEYOND = "#6e0f0f"          # the energy bar's part beyond 100 % of the face reference, drawn over it again (user)
 LOAD_LENT = "#8a8f99"            # the hatching of the power a face lends to the others (user, 10 November 2026)
 SCN_TRAIL_S = float(P.get("tool.display.pmiss_scenario_trail_s"))   # its trajectories over t +/- this (user)
 SCN_LABEL_FONT = SCN_BOX_FONT = _TEXT_PX   # its names, its data box: px at UI size 100 %
-SCN_PICK = 0.6                   # a click within this x the symbol's size of its centre picks the object
-SCN_ARC_DEG = 2.0                # unit sphere: a trajectory's step longer than this is drawn as an arc along it (D)
+SCN_PICK = float(P.get("tool.display.pmiss_scenario_pick"))   # a click within this x the symbol's size of its centre
+#   picks the object
+SCN_ARC_DEG = float(P.get("tool.display.pmiss_scenario_arc_deg"))   # unit sphere: a trajectory's step longer than this
+#   is drawn as an arc along it (D)
 
 
 def _anchor(poly: pv.PolyData, outline: pv.PolyData) -> np.ndarray:
@@ -335,7 +339,7 @@ class DisplayBar(QWidget):
                                 "(only with a navigation)")
         self.tg_sky.toggled.connect(lambda _on: self.sky_changed.emit())
         self.tg_scn_objects = uc.Toggle("objects", checked=True, tip="The linked scenario's objects at t: their "
-                                        "symbols at their direction (1:1 scale: at their range); a click on one: "
+                                        "symbols at their direction; a click on one: "
                                         "its data box")
         self.tg_scn_trails = uc.Toggle("trajectories", checked=True,
                                        tip=f"Their trajectories over t +/- {SCN_TRAIL_S:g} s, in their identity's colour")
@@ -464,7 +468,7 @@ def add_static_scene(plotter) -> None:
     ship = geo.build_ship()
     for i, part in enumerate(ship["hull"]):
         plotter.add_mesh(part["mesh"], color=part["color"], smooth_shading=True, name=f"hull_{i}", render=False,
-                         silhouette={"color": "#7b8794", "line_width": 1})   # off-white hull on the white background
+                         silhouette={"color": "#7b8794", "line_width": 1})   # (the hull's outline over the black of space)
     for d in ship["arrays"]:
         plotter.add_mesh(d["mesh"], color=d["color"], name=f"hull_array_{d['k']}", render=False)
     for n in geo.build_face_normals():
@@ -474,23 +478,6 @@ def add_static_scene(plotter) -> None:
     eq_pts = np.stack([np.cos(ang), np.sin(ang), np.zeros_like(ang)], axis=1)
     plotter.add_mesh(pv.lines_from_points(eq_pts), color=geo.COLORS["muted"], opacity=0.45,
                      line_width=1, name="equator", render=False)
-
-
-def set_default_camera(plotter, r_view: Optional[np.ndarray] = None) -> None:
-    """Default iso view framing the unit sphere; its centre is the rotation pivot. r_view (3x3, ship <- view frame,
-    e.g. ICRF): the same view taken in that frame."""
-    r = 5.5
-    eye = np.array((r * math.cos(math.radians(24)) * math.cos(math.radians(-58)),
-                    r * math.cos(math.radians(24)) * math.sin(math.radians(-58)),
-                    r * math.sin(math.radians(24))))
-    up, focal = np.array((0.0, 0.0, 1.0)), np.array((0.0, 0.0, 0.12))
-    if r_view is not None:
-        eye, up = r_view @ eye + focal, r_view @ up
-    plotter.camera.up = tuple(up)
-    plotter.camera.position = tuple(eye)
-    plotter.camera.focal_point = tuple(focal)
-    plotter.camera.clipping_range = (0.05, 50.0)
-    plotter._pivot = tuple(focal)
 
 
 def set_icrf_axes(plotter, r_is: Optional[np.ndarray], length: float = 1.6) -> None:
@@ -506,220 +493,12 @@ def set_icrf_axes(plotter, r_is: Optional[np.ndarray], length: float = 1.6) -> N
                                  shape=None, show_points=False, name=name + "_label", render=False)
 
 
-def _rotation(axis: np.ndarray, angle: float) -> np.ndarray:
-    k = axis / np.linalg.norm(axis)
-    kx = np.array([[0.0, -k[2], k[1]], [k[2], 0.0, -k[0]], [-k[1], k[0], 0.0]])
-    return np.eye(3) + math.sin(angle) * kx + (1.0 - math.cos(angle)) * (kx @ kx)
-
-
-CLICK_DRAG_PX = 4.0                           # px: a press and release this close: a click, not a drag
-_TURN: Dict[int, dict] = {}                   # per turntable style: its plotter, rate, axis and drag state
-
-
-TURN_SMOOTH_S = 1e-3 * float(P.get("tool.display.mouse_turn_smooth_ms"))   # mouse rotation's glide (user)
-TURN_TICK_MS = 8                              # ms: the glide's timer, about 120 turns a second (finer than the mouse's)
-WHEEL_FACTOR = float(P.get("tool.display.mouse_wheel_factor"))   # the wheel's zoom per notch, x VTK's (user)
-TURN_REST_PX = 0.02                           # px: a glide left with less than this to go ends there
-
-
-def _turn_move(style, _ev) -> None:
-    """The drag's pixels go to the glide (user, 8 November 2026: the view turned by whole-pixel jumps at each mouse
-    event, a jagged motion): each tick turns the camera by its share of what is left, in fractions of a pixel."""
-    st = _TURN[id(style)]
-    if st["p"] is None:
-        style.OnMouseMove()
-        return
-    x1, y1 = style.GetInteractor().GetEventPosition()
-    dx, dy = x1 - st["p"][0], y1 - st["p"][1]
-    if not dx and not dy:
-        return
-    st["p"] = (x1, y1)
-    if st["smooth"] <= 0.0:                                             # no glide: at once, as before
-        _turn_apply(style, dx, dy)
-        return
-    st["todo"][0] += dx
-    st["todo"][1] += dy
-    if not st["timer"].isActive():
-        st["t"] = time.perf_counter()
-        st["timer"].start()
-
-
-def _turn_tick(style) -> None:
-    st = _TURN.get(id(style))
-    if st is None:
-        return
-    now = time.perf_counter()
-    dt, st["t"] = now - st["t"], now
-    todo = st["todo"]
-    k = 1.0 - math.exp(-max(dt, 1e-4) / st["smooth"])                  # frame-rate independent share
-    if math.hypot(*todo) * (1.0 - k) < TURN_REST_PX:                   # the end of the glide: what is left
-        k = 1.0
-        st["timer"].stop()
-    dx, dy = todo[0] * k, todo[1] * k
-    todo[0] -= dx
-    todo[1] -= dy
-    _turn_apply(style, dx, dy)
-
-
-def flush_turn(style) -> None:
-    """The glide finished at once (tests)."""
-    st = _TURN[id(style)]
-    st["timer"].stop()
-    dx, dy = st["todo"]
-    st["todo"] = [0.0, 0.0]
-    if dx or dy:
-        _turn_apply(style, dx, dy)
-
-
-def _turn_apply(style, dx: float, dy: float) -> None:
-    st = _TURN[id(style)]
-    plotter = st["plotter"]
-    cam = plotter.renderer.GetActiveCamera()
-    f, pos = np.asarray(cam.GetFocalPoint()), np.asarray(cam.GetPosition())
-    back = pos - f
-    up = np.asarray(cam.GetViewUp())
-    z = back / np.linalg.norm(back)
-    y = up - (up @ z) * z
-    y /= np.linalg.norm(y)
-    x = np.cross(y, z)                                                  # screen x right, y up, z to the viewer
-    a = np.asarray(st["axis"](), float)
-    a = a / np.linalg.norm(a)
-    from_pole = math.acos(float(np.clip(z @ a, -1.0, 1.0)))
-    tilt = float(np.clip(dy * st["rate"], -from_pole, math.pi - from_pole))   # stops at the poles
-    rot = _rotation(a, -dx * st["rate"]) @ _rotation(x, tilt)           # the scene follows the hand
-    cam.SetPosition(*(f + rot @ back))
-    cam.SetViewUp(*(rot @ y))
-    cam.OrthogonalizeViewUp()
-    plotter.renderer.ResetCameraClippingRange()
-    style.GetInteractor().Render()
-
-
-def install_turntable(plotter, deg_per_px: float, button: str = "left", axis=lambda: (0.0, 0.0, 1.0),
-                      on_click=None):
-    """Left-drag (button "right": right-drag) rotation as a turntable (user, 30 October 2026, replaces the virtual
-    trackball, whose drags rolled the view away from its centre and whose rate depended on the place of the press): a
-    horizontal drag turns the azimuth about axis() (the view's own vertical), a vertical one the elevation about the
-    screen's horizontal, stopped at the poles of that axis; deg_per_px everywhere in the view. A level view stays
-    level. The camera turns about its focal point (the pivot of lock_pivot). Built on pyvista's own trackball style
-    (its capture of the release events and the observers pyvista puts on the style stay valid: install it BEFORE
-    adding them); Shift / Ctrl + left drag keep VTK's pan / spin; the wheel, the right button and the interactor's
-    observers (clicks) are unchanged.
-    button "right" (the scenario tool, user 29 October 2026: the left button already picks and centres): the right
-    drag turns the view (no more right-drag zoom: the wheel zooms), a plain left drag does nothing to the camera
-    (Shift / Ctrl + left drag still pan / spin). on_click(x, y), button "right": the right button released where it was
-    pressed, a click and not a drag (user, 1 November 2026)."""
-    from pyvista.plotting.render_window_interactor import InteractorStyleTrackballCamera
-
-    right = button == "right"
-
-    class _Turntable(InteractorStyleTrackballCamera):
-        def _press(self, *a):
-            iren = self.GetInteractor()
-            if iren.GetShiftKey() or iren.GetControlKey():
-                super()._press(*a)
-                return
-            if not right:
-                self._start()
-
-        def _release(self, *a):
-            st = _TURN[id(self)]
-            if st["p"] is None:
-                if not right or st["vtk"]:
-                    super()._release(*a)
-                return
-            if not right:
-                self._end()
-
-        def _start(self):
-            st = _TURN[id(self)]
-            st["p"] = st["p0"] = self.GetInteractor().GetEventPosition()
-            self.StartRotate()
-
-        def _end(self):
-            st = _TURN[id(self)]
-            if st["p"] is not None:
-                st["p"] = None
-                self.EndRotate()
-                x, y = self.GetInteractor().GetEventPosition()
-                if on_click is not None and math.hypot(x - st["p0"][0], y - st["p0"][1]) <= CLICK_DRAG_PX:
-                    on_click(x, y)
-
-    style = _Turntable(plotter.iren)
-    timer = QTimer(plotter if isinstance(plotter, QObject) else None)   # (kept in _TURN either way)
-    timer.setInterval(TURN_TICK_MS)
-    timer.setTimerType(Qt.PreciseTimer)
-    timer.timeout.connect(lambda: _turn_tick(style))
-    _TURN[id(style)] = {"plotter": plotter, "rate": math.radians(deg_per_px), "axis": axis, "p": None, "vtk": True,
-                        "smooth": TURN_SMOOTH_S, "todo": [0.0, 0.0], "timer": timer, "t": 0.0}
-    if right:
-        # observers on the style's right-button events replace VTK's own (the right-drag zoom)
-        style.add_observer("RightButtonPressEvent", lambda *_a: style._start())
-        style.add_observer("RightButtonReleaseEvent", lambda *_a: style._end())
-    style.add_observer("MouseMoveEvent", _turn_move)
-    style.SetMouseWheelMotionFactor(WHEEL_FACTOR)      # (the wheel's zoom per notch: user, 11 December 2026)
-    plotter.iren.style = style
-    return style
-
-
-def lock_pivot(plotter) -> None:
-    """Keep the scene centred: the camera always turns about plotter._pivot (the scene centre set by
-    set_default_camera / fit_camera_to_actors). VTK turns about the focal point, which shift + left-button pan
-    moves off-centre; before every render a drifted camera is translated back so its focal point is the pivot
-    again -- orientation and distance unchanged, so rotation and zoom work and that pan has no effect.
-
-    A middle-button pan is the deliberate exception, for manually recentring on a mission's approximate
-    barycentre (fit_camera_to_actors only fits the currently visible sectors, which is not always what's
-    wanted): recentre() is suspended for as long as the middle button is held (plotter._panning), so VTK's own
-    pan runs unopposed, and on release the pivot jumps to wherever the pan left the focal point -- later
-    rotations then turn about that new point."""
-    renderer = plotter.renderer
-    plotter._panning = False
-
-    def recentre(*_args) -> None:
-        if getattr(plotter, "_panning", False):
-            return
-        pivot = getattr(plotter, "_pivot", None)
-        if pivot is None:
-            return
-        cam = renderer.GetActiveCamera()
-        off = np.asarray(pivot) - np.asarray(cam.GetFocalPoint())
-        if np.abs(off).max() <= 1e-9 * max(1.0, cam.GetDistance()):
-            return
-        cam.SetFocalPoint(*pivot)
-        cam.SetPosition(*(np.asarray(cam.GetPosition()) + off))
-        renderer.ResetCameraClippingRange()
-
-    def start_pan(*_args) -> None:
-        plotter._panning = True
-
-    def end_pan(*_args) -> None:
-        plotter._panning = False
-        plotter._pivot = tuple(renderer.GetActiveCamera().GetFocalPoint())
-
-    plotter.ren_win.AddObserver("StartEvent", recentre)
-    plotter.iren.add_observer("MiddleButtonPressEvent", start_pan)
-    # Not MiddleButtonReleaseEvent: any extra observer on that specific event -- on the interactor (silently
-    # swallowed, the same wall pyvista hits for Left/Right, see add_observer()'s source) or on the interactor
-    # style (fires, but then blocks the style's own internal EndPan(), leaving its state stuck mid-pan and
-    # every later rotation/zoom dead) -- breaks one or the other. EndInteractionEvent is the style's own
-    # generic "an interaction just ended" signal (rotate, zoom or pan): observing it is the documented,
-    # unintrusive way to react to the end of any of them, so it does not fight VTK's own bookkeeping; the
-    # plotter._panning check is almost redundant here (a rotate/zoom leaves the focal point where it was, so
-    # re-syncing the pivot to it then is a harmless no-op), kept only to skip that pointless resync.
-    plotter.iren.add_observer("EndInteractionEvent", lambda *a: end_pan() if plotter._panning else None)
-
-
-def fit_camera_to_actors(plotter, names) -> None:
-    """Keep the view direction, re-centre and zoom so the named actors (and the radar at the origin) fit
-    the view; their centre becomes the rotation pivot. Does nothing if none of the actors exists."""
-    keys = _matching_actors(plotter, names)
-    if not keys:
-        return
-    b = np.array([plotter.actors[k].GetBounds() for k in keys])
-    bounds = (min(b[:, 0].min(), 0.0), max(b[:, 1].max(), 0.0), min(b[:, 2].min(), 0.0),
-              max(b[:, 3].max(), 0.0), min(b[:, 4].min(), 0.0), max(b[:, 5].max(), 0.0))
-    plotter.reset_camera(render=False, bounds=bounds)
-    plotter._pivot = tuple(plotter.camera.GetFocalPoint())   # rotations now turn about the centre of the volumes
+# the camera helpers live in ui/common/camera_util.py (audit 3, 17 December 2026: the Player imported this Mission
+# Preparation module for them; view3d <-> scene_view no longer import each other); re-exported here for their callers
+from ui.common.camera_util import (CLICK_DRAG_PX, TURN_REST_PX, TURN_SMOOTH_S, TURN_TICK_MS, WHEEL_FACTOR,  # noqa: E402
+                                   _rotation, flush_turn, install_turntable, lock_pivot, set_default_camera)
+_REEXPORTED = (TURN_REST_PX, TURN_SMOOTH_S, TURN_TICK_MS, WHEEL_FACTOR, _rotation, flush_turn, install_turntable,
+               lock_pivot)
 
 
 # ----------------------------------------------------------------------------- the view
@@ -727,14 +506,14 @@ def fit_camera_to_actors(plotter, names) -> None:
 class SectorDraw:
     """One watch sector as the owning tab wants it drawn."""
     sid: str                     # actor key (unique per sector)
-    sec: dict                    # geometry source: shape fields, and range_km for the 1:1 volume
+    sec: dict                    # geometry source: shape fields, and range_km for the true-size volume (global view)
     color: str
     text: Optional[str] = None   # label; None = no label
 
 
 class SceneView(QWidget):
     """Plotter + its "3D view" panel (view_panel, placed by the owning tab in its side column). Re-exposes the bar's
-    show/hide-all buttons; everything else (faces, 1:1 scale, km axes, frame, sky, UI size) is handled here."""
+    show/hide-all buttons; everything else (faces, frame, sky, global view, UI size) is handled here."""
     show_all_sectors = pyqtSignal()
     hide_all_sectors = pyqtSignal()
     rerun_requested = pyqtSignal()              # the badge clicked while the estimate is held (user, 13 Nov 2026)
@@ -757,13 +536,14 @@ class SceneView(QWidget):
         self.display_bar.hide_all_sectors.connect(self.hide_all_sectors)
         self.display_bar.view_frame_changed.connect(lambda _f: self._apply_view_frame())
         self.display_bar.sky_changed.connect(self._update_sky)
-        self.display_bar.scenario_changed.connect(lambda: (self._scn_visibility(), self.plotter.render()))
+        self.display_bar.scenario_changed.connect(lambda: (self._scn_visibility(), self._hub.now()))
         self.display_bar.scenario_changed.connect(self._on_global_option)
         self.display_bar.faces_changed.connect(self._sync_global_options)
         self.display_bar.sky_changed.connect(self._sync_global_options)
         self.display_bar.global_changed.connect(self._on_global)
         self.display_bar.gauge_changed.connect(self._on_gauge)
         self.plotter = QtInteractor(self)
+        self._hub = cu.render_hub(self.plotter)        # the one place that renders, the callbacks before a render
         self.plotter.setMinimumWidth(500)
         v3.keep_scale_on_resize(self.plotter)          # (user, 13 November 2026: the zoom kept on a resize)
         self.plotter.interactor.setToolTip("Right drag: turn the view. Drag a label to reposition it (a line keeps it "
@@ -824,8 +604,8 @@ class SceneView(QWidget):
         # before the label drag: its release observer goes on the style
         v3.install_rotation(self.plotter, axis=self._turn_axis)
         set_default_camera(self.plotter)
-        self.bt_recentre = v3.recenter_button(self.recentre, "Back to the default view (unit sphere), or in 1:1 scale "
-                                              "to the view of every volume; in the frame chosen")
+        self.bt_recentre = v3.recenter_button(self.recentre, "Back to the default view (unit sphere), or in the global "
+                                              "view on OWNSHIP with every volume framed; in the frame chosen")
         self._panel_rows: List[QWidget] = []
 
         self._eps: Optional[tuple] = None             # eps window of the scene on screen
@@ -851,7 +631,7 @@ class SceneView(QWidget):
         self._scn_state: Optional[tuple] = None        # (range km, range rate m/s, face) of each object at t
         self._scn_sel: Optional[int] = None            # the object whose data box is shown
         self._press_xy: Optional[tuple] = None
-        self._scn_sym = v3.SymbolLayer(self.plotter, SCN + "sym_")
+        self._scn_sym = v3.SymbolLayer(self.plotter, SCN + "sym_", dot_size=v3.FALLBACK_DOT_PX)   # (no symbol file: dots)
         self._scn_lbl = self._managed(v3.Labels(self.plotter, v3.TEXT_COLOR, SCN_LABEL_FONT))
         self._scn_box = self._managed(v3.Labels(self.plotter, v3.TEXT_COLOR, SCN_BOX_FONT, box=True))
         self.plotter.camera.AddObserver("ModifiedEvent", lambda *_a: self._scn_place())
@@ -883,7 +663,7 @@ class SceneView(QWidget):
         self.display_bar.set_scenario_enabled(link is not None)
         self._show_scn_opts(link is not None)
         self._draw_scenario()
-        self.plotter.render()
+        self._hub.now()
         self._check_global()
         self._update_badge()                           # (no scenario: no estimate, said on the badge)
 
@@ -1202,9 +982,6 @@ class SceneView(QWidget):
                           "volume" + gauge)
         else:
             uc.set_source(lb, "estimate", tip="Fast estimate")
-
-    def set_load_ceiling(self, ceiling: float) -> None:
-        self.set_mission_global({**self._mission_global, "load_ceiling": ceiling})
 
     def set_exact_load(self, result: Optional[dict]) -> None:
         """The live load replaced by an exact result's (the Results tab, user 13 November 2026: the bar showed the
@@ -1550,7 +1327,7 @@ class SceneView(QWidget):
                     self.set_scene(self._eps[0], self._eps[1], stale)
                 finally:
                     self._in_instant = False
-            self.plotter.render()
+            self._hub.now()
 
     def _sync_global_options(self, *_a) -> None:
         """The panel's options applied to the global view too (user, 12 November 2026: the same options in both
@@ -1627,7 +1404,7 @@ class SceneView(QWidget):
         d = 1.2 * r_max / math.tan(math.radians(0.5 * cam.GetViewAngle()))
         cam.SetPosition(*(f + u / n * d))
         sim.plotter.renderer.ResetCameraClippingRange()
-        sim.plotter.render()
+        cu.render_hub(sim.plotter).now()
 
     def close_views(self) -> None:
         """Both plotters closed (the window closes)."""
@@ -1674,7 +1451,9 @@ class SceneView(QWidget):
         rows = np.flatnonzero(present)
         self._scn_rows, self._scn_state = rows, (rng, rr, face)
         self._scn_q = self._scn_xyz(d[rows], rng[rows])
-        self._scn_sym.set(self._scn_q, [v3.symbol_path(self._scn_ident[j], g.classes[j]) for j in rows])
+        self._scn_sym.set(self._scn_q, [v3.symbol_path(self._scn_ident[j], g.classes[j]) for j in rows],
+                          dot_rgb=np.array([v3.rgb(v3.IDENTITY_COLORS.get(self._scn_ident[j], "#888888")) for j in rows],
+                                           np.uint8).reshape(-1, 3))
         # the trajectories over t +/- SCN_TRAIL_S: the records in the window and both ends, where present
         ts = g.t_s
         lo, hi = self._scn_t - SCN_TRAIL_S, self._scn_t + SCN_TRAIL_S
@@ -1770,7 +1549,7 @@ class SceneView(QWidget):
         self._sel = (kind, ident)
         self._apply_selection()
         try:
-            self.plotter.render()
+            self._hub.now()
         except Exception:  # noqa: BLE001 -- a view being closed
             pass
 
@@ -1815,7 +1594,7 @@ class SceneView(QWidget):
             self._scn_sel = best
             self._scn_place()
             self._scn_visibility()
-            self.plotter.render()
+            self._hub.now()
 
     # ------------------------------------------------------------------ "3D view" panel (pass V2)
     def add_panel_row(self, w: QWidget) -> None:
@@ -1913,7 +1692,7 @@ class SceneView(QWidget):
             self._frame_volumes()
             return
         set_default_camera(self.plotter, self._r_view if self._icrf_view() else None)
-        self.plotter.render()
+        self._hub.now()
 
     def _ui_scale_changed(self, scale: float) -> None:
         """The labels at the new UI size: the static ones, the frame's axes, the sectors'."""
@@ -1931,7 +1710,7 @@ class SceneView(QWidget):
         bar.tg_sky.setEnabled(nav)
         self.sky.set_rotation(self._r_is)
         self.sky.set_visible(nav and bar.tg_sky.isChecked(), False)   # (no constellation lines, user 12 Dec 2026)
-        self.plotter.render()
+        self._hub.now()
 
     # ------------------------------------------------------------------ view frame (step 3.0)
     def set_navigation(self, r_si: Optional[np.ndarray], body: Optional[str] = None) -> None:
@@ -2136,7 +1915,7 @@ class SceneView(QWidget):
             self._line_labels.keep([d.sid for d in self._sectors])
         if hasattr(self, "_scn_sym"):
             self._scn_visibility()
-        p.render()
+        self._hub.now()
 
     # ------------------------------------------------------------------ internals
     def _build_faces(self) -> None:
@@ -2237,7 +2016,6 @@ class SceneView(QWidget):
             if text is not None:
                 rebuild_label = not (same_mesh and cached[4] == text and getattr(self, "_line_labels", None) is not None
                                      and d.sid in self._line_labels._items)
-                font = _ui(self.plotter, SECTOR_LABEL_FONT_SIZE)
                 if rebuild_label:
                     # Fixed readout on a near-opaque black box: text_color=d.color (the sector's own colour, e.g.
                     # green) used to sit on a translucent grey box over the same-coloured sector mesh -- unreadable.

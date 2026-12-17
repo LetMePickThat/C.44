@@ -615,7 +615,6 @@ def _find_task(mission: dict, res_deg: float, served):
 def find_redundancies_process(mission: dict, grid, served=None):
     """find_redundancies() in a worker process (user, 11 November 2026: in a thread of the window it held the
     interpreter ~60 s and the window froze); counted by radar.estimate.background.REDUNDANCY. Blocks the calling thread only."""
-    global _F_POOL
     from radar.estimate import background
     key = f"check-{id(mission)}-{threading.get_ident()}"
     background.REDUNDANCY.start(key)

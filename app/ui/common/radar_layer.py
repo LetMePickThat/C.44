@@ -23,6 +23,8 @@ import atexit
 import math
 import os
 import queue
+import threading
+import time
 import weakref
 from typing import Optional
 
@@ -31,10 +33,11 @@ from PyQt5.QtCore import QCoreApplication, QObject, QTimer, pyqtSignal
 
 from infra.params import P
 
-from .player_perf import PerfLog, Timed
+from .player_perf import PerfLog, Timed, new_log
 
 FPS = int(P.get("tool.display.sim_fps"))
 _LIVE = weakref.WeakSet()                           # the layers with an engine process (stopped at the exit)
+_STOPPING: list = []                                # (threads ending engine processes in the background)
 
 
 @atexit.register
@@ -42,9 +45,36 @@ def _stop_all() -> None:
     """At the exit of the display's process: every engine process stopped (multiprocessing waits for them)."""
     for layer in list(_LIVE):
         try:
-            layer._stop_process()
+            layer._stop_process(wait=True)
         except Exception:  # noqa: BLE001
             pass
+    for th in list(_STOPPING):
+        th.join(5.0)
+
+
+def _finish_process(p, cmd_q, out_q) -> None:
+    """An engine process asked to stop: waited for (its messages drained meanwhile, so that its queue's feeder can
+    end), terminated after 2 s, its queues closed. In the background (non-blocking stop, audit 3 P8) or at the
+    exit."""
+    if p is not None:
+        end = time.perf_counter() + 2.0
+        while p.is_alive() and time.perf_counter() < end:
+            try:
+                out_q.get(timeout=0.05)
+            except Exception:  # noqa: BLE001 -- (empty, or the queue broken: the process is waited for anyway)
+                time.sleep(0.01)
+        if p.is_alive():
+            p.terminate()
+            p.join(timeout=1.0)
+        else:
+            p.join(timeout=0.1)
+    for qq in (cmd_q, out_q):
+        if qq is not None:
+            try:
+                qq.cancel_join_thread()
+                qq.close()
+            except Exception:  # noqa: BLE001
+                pass
 
 
 class _Mirror:
@@ -52,6 +82,8 @@ class _Mirror:
 
     def __init__(self):
         from collections import deque
+        from .radar_process import TrackDecoder
+        self._trk = TrackDecoder()                   # (RT-PERF P2: the tracks rebuilt from the array and slow fields)
         self.plots = deque()
         self.status: dict = {}
         self.conf = deque()
@@ -71,11 +103,15 @@ class _Mirror:
             self.conf.extend(exp["conf"])
             self.status.update(exp["status"])
             if exp.get("tracks") is not None:
-                self.tracks = exp["tracks"]
+                self.tracks = self._trk.decode(exp["tracks"])
             if len(self.status) > 200000:
                 self.status = dict(list(self.status.items())[-100000:])
         b = data.get("beams")
-        if b is not None:
+        if isinstance(b, dict):                      # (RT-PERF P3: a few numbers per look, expanded when drawn)
+            self.beams.append((float(np.max(b["t1"])), np.asarray(b["face"], np.int64), b["du"], b["dv"],
+                               np.asarray(b["kind"], np.int64), np.asarray(b["sub"], np.int64), b["uv"], b["rng"],
+                               b["t0"], b["t1"]))
+        elif b is not None:                          # (the polygons themselves: the former format)
             self.beams.append((float(np.max(b[5])),) + tuple(b))
         if "box" in data:
             self.rates, self.latency, self.played, self.thermal = data["box"][:4]
@@ -101,7 +137,7 @@ class _Mirror:
     def plot_status(self, p) -> str:
         from radar.loop.player import KU_PLOT
         if p.job == KU_PLOT:
-            from ui.common.sim_view import track_name
+            from ui.common.track_names import track_name
             return f"update of {track_name(p.track)}"
         return "confirmed" if p.job == -2 else str(self.status.get(p.job, "pending"))
 
@@ -111,16 +147,37 @@ class _Mirror:
 
     def beams_between(self, t_a: float, t_b: float):
         """radar.loop.player.RadarPlayer.beams_between on the beams sent (each look once, the latest BEAM_MAX)."""
-        from radar.loop.beams import SIDES
+        from radar.loop.beams import SIDES, polygons
         from radar.loop.player import BEAM_MAX
         t_a, t_b = float(t_a), float(t_b)
-        parts = []
-        for t_last, base, d, rng, face, t0, t1 in self.beams:
+        parts, pars = [], []
+        for e in self.beams:
+            t_last = e[0]
             if t_last < t_a:
                 continue
+            t0, t1 = e[-2], e[-1]
             sel = (t0 <= t_b) & ((t1 > t_a) if t_b > t_a else (t1 >= t_a))
-            if sel.any():
+            if not sel.any():
+                continue
+            if len(e) == 10:                         # (P3: face, du, dv, kind, sub, uv, range, t0, t1)
+                pars.append(tuple(x[sel] for x in e[1:9]))
+            else:                                    # (base, d, range, face, t0, t1)
+                _t, base, d, rng, face, t0, _t1 = e
                 parts.append((base[sel], d[sel], rng[sel], face[sel], t0[sel]))
+        if pars and parts:                           # (both formats: the numbers expanded here, as the engine did)
+            for face, du, dv, kind, sub, uv, rng, t0 in pars:
+                base, d = polygons(face, du, dv, kind, sub, uv)
+                parts.append((base.astype(np.float32), d.astype(np.float32), rng, face, t0))
+            pars = []
+        if pars:
+            face, du, dv, kind, sub, uv, rng, t0 = (np.concatenate([p[i] for p in pars]) for i in range(8))
+            if BEAM_MAX and len(rng) > BEAM_MAX:
+                keep = np.argsort(t0, kind="stable")[-BEAM_MAX:]
+                face, du, dv, kind, sub, uv, rng = face[keep], du[keep], dv[keep], kind[keep], sub[keep], uv[keep], \
+                    rng[keep]
+            base, d = polygons(face, du, dv, kind, sub, uv)
+            # (the engine sent float32 polygons before P3: the same picture, the same floats)
+            return base.astype(np.float32).astype(float), d.astype(np.float32).astype(float), rng, face
         if not parts:
             z = np.zeros((0, SIDES, 3))
             return z, z.copy(), np.zeros(0), np.zeros(0, np.int64)
@@ -139,8 +196,24 @@ class _Mirror:
         return conf_looks_of(self.conf, t_a, t_b)
 
 
-_OLD_READERS: list = []                             # RTT-4: shared records of past plays, never unmapped while
-                                                    # a view may hold their arrays
+_OLD_READERS: list = []                             # RTT-4: shared records of past plays whose blocks an array of
+                                                    # this process still views (closed again at each deactivate)
+
+
+def _release_old_readers() -> None:
+    """(Audit 3, 17 December 2026) The shared records of past plays closed: a block an array of this process still
+    views stays mapped (truth.shared: closing it raises BufferError, kept for a later try); a reader whose blocks
+    are all closed is dropped."""
+    keep = []
+    for rd in _OLD_READERS:
+        try:
+            rd.close()
+        except Exception:  # noqa: BLE001 -- (a reader that cannot close now: tried again at the next deactivate)
+            keep.append(rd)
+            continue
+        if getattr(rd, "_stale", None):
+            keep.append(rd)
+    _OLD_READERS[:] = keep
 
 
 class RadarLayer(QObject):
@@ -248,8 +321,14 @@ class RadarLayer(QObject):
 
     @property
     def t(self) -> float:
-        self._pump()
+        """The instant of the last turn taken (no side effect: the messages are taken by pump(), on the layer's timer
+        or when the view asks, between two frames: audit 3 P8)."""
         return float(self._t)
+
+    def pump(self) -> None:
+        """Every message the engine process sent since the last call, taken now (the view's frame start, if it wants
+        the freshest turn; the layer's timer does it every 15 ms otherwise)."""
+        self._pump()
 
     @property
     def duration_s(self) -> float:
@@ -369,7 +448,7 @@ class RadarLayer(QObject):
         import multiprocessing as mp
         from ui.common import radar_process
         self.deactivate()
-        self.perf = PerfLog(os.path.splitext(path)[0] + ".player_perf.txt")    # R5m-e
+        self.perf = new_log(os.path.splitext(path)[0] + ".player_perf.txt")    # R5m-e (None: tool.display.perf_log off)
         ctx = mp.get_context("spawn")
         self._cmd_q, self._out_q = ctx.Queue(), ctx.Queue()
         self._seq = 0
@@ -384,7 +463,7 @@ class RadarLayer(QObject):
         self._timer.start()
         app = QCoreApplication.instance()
         if app is not None and not getattr(self, "_quit_hooked", False):
-            app.aboutToQuit.connect(self._stop_process)
+            app.aboutToQuit.connect(self._stop_on_quit)
             self._quit_hooked = True
 
     def _on_failed(self, msg: str) -> None:
@@ -413,28 +492,30 @@ class RadarLayer(QObject):
         if info.get("notice"):                      # decision 6: said once the mission is loaded
             self.notice.emit(info["notice"])
 
-    def _stop_process(self) -> None:
+    def _stop_on_quit(self) -> None:
+        self._stop_process(wait=True)
+
+    def _stop_process(self, wait: bool = False) -> None:
+        """The engine process asked to stop; waited for (2 s, then terminated) in a thread of its own unless wait
+        (the exit): the display never freezes on it (audit 3 P8)."""
         self._timer.stop()
-        p, q = self._proc, self._cmd_q
+        p, cq, oq = self._proc, self._cmd_q, self._out_q
         self._proc = None
-        if p is not None:
-            try:
-                q.put(("stop",))
-            except Exception:  # noqa: BLE001
-                pass
-            p.join(timeout=2.0)
-            if p.is_alive():
-                p.terminate()
-                p.join(timeout=1.0)
-        for qq in (self._cmd_q, self._out_q):
-            if qq is not None:
-                try:
-                    qq.cancel_join_thread()
-                    qq.close()
-                except Exception:  # noqa: BLE001
-                    pass
         self._cmd_q = self._out_q = None
         self._ready = False
+        if p is not None:
+            try:
+                cq.put(("stop",))
+            except Exception:  # noqa: BLE001
+                pass
+        if p is None and cq is None and oq is None:
+            return
+        if wait:
+            _finish_process(p, cq, oq)
+            return
+        th = threading.Thread(target=_finish_process, args=(p, cq, oq), name="radar-stop", daemon=True)
+        _STOPPING[:] = [x for x in _STOPPING if x.is_alive()] + [th]
+        th.start()
 
     def truth_views(self):
         """RTT-4: (header, Truth, Geometry) of the display's shared record now (its lists from the turns); None
@@ -450,9 +531,10 @@ class RadarLayer(QObject):
 
     def deactivate(self) -> None:
         self._stop_process()
-        if self.shared is not None:                 # (its blocks kept mapped while a view may still read them;
-            _OLD_READERS.append(self.shared)        #  released with the process)
+        if self.shared is not None:                 # (its blocks closed, those a view still holds kept mapped and
+            _OLD_READERS.append(self.shared)        #  closed at a later deactivate)
             self.shared = None
+        _release_old_readers()
         self.truth_lists, self.truth_lag, self.t_end = {}, False, None
         self.live_events, self.live_sc = [], None
         self.live_lines = []

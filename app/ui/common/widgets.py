@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-WIDGETS -- small Qt widgets shared across tabs.
+WIDGETS -- small Qt widgets shared across tabs (and PlainEventDialog, the frame of the ownship's live dialogs).
 """
 from __future__ import annotations
 
-from PyQt5.QtCore import QLocale, QPoint, QRect, QSize, Qt
-from PyQt5.QtWidgets import QDoubleSpinBox, QLayout
+from PyQt5.QtCore import QLocale, QPoint, QRect, QSize, Qt, pyqtSignal
+from PyQt5.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QHBoxLayout, QLabel, QLayout,
+                             QVBoxLayout)
 
 
 class DecimalSpinBox(QDoubleSpinBox):
@@ -26,6 +27,75 @@ class DecimalSpinBox(QDoubleSpinBox):
 
     def valueFromText(self, text: str) -> float:
         return super().valueFromText(text.replace(",", "."))
+
+
+def float_spin(lo: float, hi: float, val: float, dec: int = 2, suffix: str = "") -> QDoubleSpinBox:
+    """A plain spin box of a real value: its range, its value, its decimals and its unit after a space (the
+    ownship's live dialogs: ui/common/live_events_panel.py, ui/common/launch_dialog.py)."""
+    s = QDoubleSpinBox()
+    s.setRange(lo, hi)
+    s.setDecimals(dec)
+    s.setValue(val)
+    if suffix:
+        s.setSuffix(" " + suffix)
+    return s
+
+
+class PlainEventDialog(QDialog):
+    """The frame of the ownship's live dialogs (ui/common/live_events_panel.AddEventDialog, ui/common/launch_dialog.
+    LaunchDialog): not modal (the play goes on), deleted on close, a plain box (chrome.plain_dialog: no title bar, its
+    title inside in capitals, user 15 December 2026); the instant asked (now, default, or a later instant: instant_row);
+    a note, a status line in the caution colour and Apply / Discard (finish: Apply calls self._apply, which emits
+    applied(kind, t_asked_s, item) and accepts, or says a refusal in self.status)."""
+
+    applied = pyqtSignal(str, float, dict)
+
+    def __init__(self, title: str, parent=None):
+        super().__init__(parent)
+        from ui.theme import chrome
+        from ui.theme import tokens as T
+        self.setWindowTitle(title)
+        self.setModal(False)
+        self.setAttribute(Qt.WA_DeleteOnClose)
+        chrome.plain_dialog(self)
+        self.lay = QVBoxLayout(self)
+        self.lay.setContentsMargins(12, 10, 12, 12)
+        head = QLabel(title.upper())                     # (its title inside, as the pause menu's)
+        head.setAlignment(Qt.AlignCenter)
+        head.setStyleSheet(f"color: {T.TEXT_2}; background: transparent;")
+        self.lay.addWidget(head)
+
+    def instant_row(self, t_max: float, t_now: float) -> QHBoxLayout:
+        """The instant asked: self.now ("now", ticked) and self.t (s, 0..t_max, enabled when "now" is not ticked)."""
+        when = QHBoxLayout()
+        self.now = QCheckBox("now")
+        self.now.setChecked(True)
+        self.t = float_spin(0.0, t_max, t_now, 1, "s")
+        self.t.setEnabled(False)
+        self.now.toggled.connect(lambda on: self.t.setEnabled(not on))
+        when.addWidget(self.now)
+        when.addWidget(self.t, 1)
+        return when
+
+    def finish(self) -> None:
+        """The note, the status line (self.status) and Apply / Discard (self.bt_apply, self.bt_discard)."""
+        from ui.theme import tokens as T
+        note = QLabel("The instant played is the first truth step after what the radar has already judged.")
+        note.setWordWrap(True)
+        self.lay.addWidget(note)
+        self.status = QLabel("")
+        self.status.setWordWrap(True)
+        self.status.setStyleSheet(f"color: {T.CAUTION}")
+        self.lay.addWidget(self.status)
+        bb = QDialogButtonBox()
+        self.bt_apply = bb.addButton("Apply", QDialogButtonBox.AcceptRole)
+        self.bt_discard = bb.addButton("Discard", QDialogButtonBox.RejectRole)
+        bb.accepted.connect(self._apply)
+        bb.rejected.connect(self.reject)
+        self.lay.addWidget(bb)
+
+    def _apply(self) -> None:
+        raise NotImplementedError
 
 
 class FlowLayout(QLayout):

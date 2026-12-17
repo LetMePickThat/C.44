@@ -85,6 +85,7 @@ class Pointer:
         self._slices: Dict[int, Tuple[np.ndarray, np.ndarray]] = {}
         # per active volume: its frame kind and, for a frame fixed in the sky, A (ICRF -> volume frame)
         self._kind = [self._secs[i].get("frame", "ship") for i in self._order]
+        self._kind_arr = np.array(self._kind, object)   # (RT-PERF P7: the frame kind per active row, on arrays)
         self._a_const = np.array([self._m0[i] @ nav0.r_si.T if self._kind[r] in ("inertial", "equatorial")
                                   else np.eye(3) for r, i in enumerate(self._order)]) if self.active else \
             np.zeros((0, 3, 3))
@@ -115,6 +116,24 @@ class Pointer:
             self._cos_lim[key] = c
         return c
 
+    def _cos_limits(self, band, f_ghz) -> np.ndarray:
+        """cos_limit of each (band, frequency) pair (RT-PERF P7, 17 December 2026): cos_limit called once per distinct
+        pair, in the order of their first appearance (its cache filled as the former per-look loop filled it), the
+        values scattered back: the same floats."""
+        band = np.asarray(band, np.int64).reshape(-1)
+        f_ghz = np.asarray(f_ghz, float).reshape(-1)
+        if not len(band):
+            return np.zeros(0)
+        pairs = np.empty(len(band), dtype=[("b", np.int64), ("f", np.float64)])
+        pairs["b"], pairs["f"] = band, f_ghz
+        _u, first, inv = np.unique(pairs, return_index=True, return_inverse=True)
+        inv = np.asarray(inv).reshape(-1)
+        vals = np.empty(len(first))
+        for k in np.argsort(first, kind="stable").tolist():
+            j = int(first[k])
+            vals[k] = self.cos_limit(int(band[j]), float(f_ghz[j]))
+        return vals[inv]
+
     # ------------------------------------------------------------------------------------------------- the looks
     def turn(self, ts: np.ndarray, sec_ix: np.ndarray, d_plan: np.ndarray, face: np.ndarray, band: np.ndarray,
              f_ghz: np.ndarray, d_vol: Optional[np.ndarray] = None) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -139,7 +158,7 @@ class Pointer:
                 r = row[act]
                 a = self._a_const[r].copy()
                 for kind in set(self._kind) - {"inertial", "equatorial"}:
-                    sel = np.array([self._kind[x] == kind for x in r.tolist()])
+                    sel = self._kind_arr[r] == kind
                     if sel.any():
                         rr, vv = r_km[sel], v_kms[sel]
                         h = np.cross(rr, vv)
@@ -171,8 +190,7 @@ class Pointer:
         if self.active and n:
             band = np.asarray(band, np.int64)
             f_ghz = np.asarray(f_ghz, float)
-            lim = np.array([self.cos_limit(b, f) for b, f in zip(band.tolist(), f_ghz.tolist())]) if n else \
-                np.zeros(0)
+            lim = self._cos_limits(band, f_ghz) if n else np.zeros(0)
             lost = act & (cos_t < lim - 1e-12)
         return d, cos_t, lost
 
@@ -213,8 +231,7 @@ class Pointer:
         if not len(j):
             return face, cos_t, handed
         c_all = d[j] @ self._normals.T                                 # (m, 4)
-        lim = np.array([self.cos_limit(b, f) for b, f in zip(np.asarray(band)[j].tolist(),
-                                                               np.asarray(f_ghz)[j].tolist())])
+        lim = self._cos_limits(np.asarray(band)[j], np.asarray(f_ghz)[j])
         c_ok = np.where(c_all >= lim[:, None] - 1e-12, c_all, -np.inf)
         best = np.argmax(c_ok, axis=1)
         ok = np.isfinite(c_ok[np.arange(len(j)), best]) & (best != face[j])
@@ -239,9 +256,11 @@ def _axes_many(z: np.ndarray, x_hint: np.ndarray) -> np.ndarray:
     return np.stack([x, np.cross(z, x), z], axis=1)
 
 
+_FACE_FR = np.array([np.array(mo.face_frame(p), float) for p in mo.FACE_PHI])     # (4, 3, 3): n, e_u, e_v
+
+
 def uv_on_face(d: np.ndarray, face: np.ndarray) -> np.ndarray:
     """(n, 2) direction cosines (u, v) of directions d (n, 3, ship frame) on faces face (n,)."""
-    fr = np.array([np.array(mo.face_frame(p), float) for p in mo.FACE_PHI])        # (4, 3, 3): n, e_u, e_v
-    f = fr[np.asarray(face, np.int64)]
+    f = _FACE_FR[np.asarray(face, np.int64)]                # (RT-PERF P7: the face frames built once, the same values)
     d = np.asarray(d, float).reshape(-1, 3)
     return np.stack([np.einsum("ni,ni->n", d, f[:, 1]), np.einsum("ni,ni->n", d, f[:, 2])], axis=1)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.68.1
+# Radar Performance Model - V6.69.0
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -1047,7 +1047,26 @@ from radar.rf import antenna
 from radar.rf import detection
 from infra.params import P
 
-MODEL_VERSION = "6.68.2"
+MODEL_VERSION = "6.69.0"
+
+# Changes V6.68.2 -> V6.69.0 (Player audit fixes, user 17 December 2026):
+#   (1) the real-time model's "ship" trigger (tool.display.rt.trigger_ship_events) also fires at the live ownship
+#   manoeuvres, attitude waypoints and removed lines, from the instant they are added (RealTimePlans
+#   .set_change_instants, called by the engine process after every live inject / cancel / remove and after a seek);
+#   before, it knew only the loaded scenario's change instants. Plays with live events differ after the event; the
+#   headless side (sim/radar_run.py) is pending, until then played != headless after a live event.
+#   (2) GroundGate: a sky sample whose surfaces_at raised is no longer cached as "no surface" for its 1 s sample; it
+#   counts no surface for that call, is asked again at the next call and is logged once per gate.
+#   (3) the Player's engine process sets the world's RV target supply before its truth worker starts (before: after,
+#   a race on a track-guided RV propagated in the very first worker chunk), as headless already does.
+#   (4) the real-time model's margin reuse meter (radar/rt/play.ReuseMeter, the measured loads behind g per volume)
+#   computes its costs per source again after every hot update (keyed on the scheduler and its generation, bumped by
+#   FastScheduler.adopt); before, its key was an engine attribute plan_gen that nothing set, so the costs per source of
+#   the first plan were kept after every update while adopt renumbers and extends the sources: loads attributed to the
+#   wrong source, a new source's events costed as track updates. Plays and headless runs with hot updates that change
+#   the sources differ from the first such update on (played = headless kept: the same code on both sides).
+#   The rest of the audit (performance, memory bounds of an endless play, display fixes, dead code, constants moved to
+#   radar_system.toml with identical values) leaves the results unchanged by construction, not yet verified by tests.
 
 # Changes V6.68.1 -> V6.68.2 (RV-3 residual defect, user 17 December 2026: the track-guided RVs still did not guide):
 #   (1) RvPicture kept only the latest message of each track and returned None whenever that message was newer than

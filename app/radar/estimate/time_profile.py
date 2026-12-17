@@ -37,7 +37,6 @@ from radar.estimate import cost_estimate as ce
 from radar.rf import frames
 from radar.rf import geometry as geo
 from radar.plan import optimizer as mo
-from radar.rf import radar_model as rm
 from radar.plan.allocation import RHO_MIN
 from infra.params import P
 

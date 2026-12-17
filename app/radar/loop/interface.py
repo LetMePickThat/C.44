@@ -29,6 +29,7 @@ INTERFACE_VERSION = 6           # the user, 6 December 2026: raised whenever a f
 #                                 4 (R1 g, fast engine): RadarInputs.oracle_candidates (the pre-filter on arrays)
 
 BANDS = ("S", "Ku")
+C_KMPS = 299792.458              # the speed of light, km/s (physical): the one definition of radar/loop/
 POLARISATIONS = ("V", "H")      # the transmitted field along the face's e_v (V) or e_h (H)
 
 
@@ -56,6 +57,25 @@ class Look:
             raise ValueError(f"Look.dir_ship must be a unit vector (|d|^2 = {n2})")
         if not (self.freq_ghz > 0.0 and self.hpbw_deg > 0.0):
             raise ValueError("Look.freq_ghz and Look.hpbw_deg must be > 0")
+
+    @classmethod
+    def trusted(cls, *, look_id: int, t_s: float, face: int, band: str, dir_ship: Tuple[float, float, float],
+                freq_ghz: float, pol: str, waveform: str, hpbw_deg: float) -> "Look":
+        """(RT-PERF P9, 17 December 2026) A look the engine builds on its hot path from its own tables (the
+        scheduler's pointings, the turned unit directions, the plan's frequencies): the same object, without
+        __post_init__'s checks (thousands of looks per second of scenario)."""
+        lk = object.__new__(cls)
+        sa = object.__setattr__
+        sa(lk, "look_id", look_id)
+        sa(lk, "t_s", t_s)
+        sa(lk, "face", face)
+        sa(lk, "band", band)
+        sa(lk, "dir_ship", dir_ship)
+        sa(lk, "freq_ghz", freq_ghz)
+        sa(lk, "pol", pol)
+        sa(lk, "waveform", waveform)
+        sa(lk, "hpbw_deg", hpbw_deg)
+        return lk
 
 
 @dataclass(frozen=True)

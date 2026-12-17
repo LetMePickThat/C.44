@@ -126,7 +126,8 @@ it. A scenario without a `cells` block has no inventory (L5): the grid drawn emp
 
 ## 7. Hooks for a later model
 
-`set_state(cell, state)` and `set_count(cell, n)` on the panel (`PlayerWindow.cells`), then a repaint. An `empty` cell
+`set_cells(inv)` on the panel (`PlayerWindow.cells`, since DW-4 L8: the cells at the instant played, `truth/cells.state_at`;
+the former `set_state` / `set_count` were removed 17 December 2026), repainted when they changed. An `empty` cell
 shows and reports no round, whatever its count. Loading another scenario resets the
 inventory.
 

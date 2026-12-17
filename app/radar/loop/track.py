@@ -53,7 +53,9 @@ in the plan's frame (no rotation since the plan).
 """
 from __future__ import annotations
 
+import itertools
 import math
+import os
 import types
 from collections import deque
 from dataclasses import dataclass, field
@@ -71,9 +73,8 @@ from infra.params import P
 from .datalink import RV_PERIOD_S
 
 from cms import cms as cms_
-from .interface import Look
+from .interface import C_KMPS, Look
 
-C_KMPS = 299792.458
 TWS_MAX_LEVEL = int(P.get("tool.loop.track_tws_max_level"))
 MISSES_LOST = int(P.get("tool.loop.track_misses_lost"))
 RV_HIST_LEN = int(math.ceil(float(P.get("sim.stream.lead_s")) / RV_PERIOD_S)) + 2   # (RV-3: covers the truth's lead)
@@ -97,13 +98,16 @@ MERGE_P = float(P.get("tool.loop.track_merge_p"))
 MERGE_CYCLES = int(P.get("tool.loop.track_merge_cycles"))
 BIAS_MRAD = float(P.get("confirmation.bias_mrad"))                # (UL-CORR: the radar's residual pointing bias per axis)
 from radar.rf.environment import ARRAY_FROM_CG_M as _ARRAY_M          # (F1: the apertures' place on the ship, ship frame)
+# (RT-PERF P9) the stamps of the characterisation windows' changes (Track.win): one counter per process, started at
+# a random value so that the tracks of a manager built in another process never share one
+_WIN = itertools.count((int.from_bytes(os.urandom(6), "little") << 16) | 1)
 ARRAY_KM = 1e-3 * np.asarray(_ARRAY_M, float)                     # centre of gravity -> apertures, km
 LINK_CORR_P = float(P.get("tool.loop.link_corr_p"))              # (UL-CORR C1-C3, user 16 December 2026)
 LINK_VEL_FLOOR_KMS = 1e-3 * float(P.get("tool.loop.link_corr_vel_floor_mps"))
 LINK_CORR_CYCLES = int(P.get("tool.loop.link_corr_cycles"))
 LINK_BREAK_CYCLES = int(P.get("tool.loop.link_break_cycles"))
 SPLIT_WINDOW_S = float(P.get("tool.loop.track_split_window_s"))
-VR_OPEN_SIGMA_KMPS = 0.01          # radial velocity at the opening: the Ku confirmation's (10 m/s, [D] with F2)
+VR_OPEN_SIGMA_KMPS = float(P.get("tool.loop.track_vr_open_sigma_kmps"))   # radial velocity at the opening (F2)
 K_ML_KU = float(rm.angle_k_tx("Ku"))
 
 
@@ -192,6 +196,8 @@ class Track:
     parent: Optional[int] = None        # (TM-3, D11, not set yet) the track it separated from
     ort: bool = False                   # (ORT) an own RV track (the CMS's verdict)
     ort_info: str = ""                  # (ORT-H D1) its state: "provisional (...)" / "confirmed (LNK nn)"
+    win: int = field(default=0, compare=False)   # (RT-PERF P9) the stamp of the last change of rcs / nis (_WIN; 0:
+                                        # none since built): the characterisation memo's key
 
 
 class TrackManager:
@@ -367,6 +373,7 @@ class TrackManager:
             s_inv = np.linalg.inv(h @ tr.p @ h.T + r)
         if record:                                                     # (G1) the manoeuvre statistic
             tr.nis.append((float(innov @ s_inv @ innov) if nis is None else float(nis), len(innov)))
+            tr.win = next(_WIN)
         k = tr.p @ h.T @ s_inv
         tr.x = tr.x + k @ innov
         ikh = np.eye(6) - k @ h
@@ -421,6 +428,7 @@ class TrackManager:
         tr.t_assoc, tr.n_upd = max(t, tr.t_assoc) if math.isfinite(tr.t_assoc) else t, tr.n_upd + 1
         if math.isfinite(getattr(job, "rcs_db", math.nan)):
             tr.rcs["S"].append(float(job.rcs_db))
+            tr.win = next(_WIN)
         self._by_look(job, tr.tid)
         self._publish(tr, float(job.t_det) if t_pub is None else float(t_pub))
 
@@ -500,21 +508,35 @@ class TrackManager:
             return None
         return np.asarray(msg["r_km"], float), np.asarray(msg["v_kms"], float)
 
-    def _state_msg(self, tr: Track, t_pub: float) -> dict:
-        """(D4) The track's "state" message at t_pub: its state extrapolated to t_pub by the tracker's own model
-        (its prediction, the manoeuvre noise included), t_est_s = t_pub; from the centre of gravity; inertial
-        (ICRF from the central body's centre) when the navigation gives the ship's orbit, else ship."""
+    def _state_raw(self, tr: Track, t_pub: float, ctx: Optional[tuple] = None) -> tuple:
+        """(D4) What a "state" message at t_pub is made of (_msg_of): the track's state extrapolated to t_pub by the
+        tracker's own model (its prediction, the manoeuvre noise included); from the centre of gravity; inertial (ICRF
+        from the central body's centre) when the navigation gives the ship's orbit, else ship. ctx: (lever, ship state)
+        at t_pub when the caller has them (RT-PERF P5: the same instant for every track of an emission: computed once,
+        the same floats), else computed here."""
         x, p = self._view(tr, float(t_pub))
-        r, v = x[0:3] + self._lever(float(t_pub)), x[3:6].copy()      # (F1: from the centre of gravity)
-        own = self._ship_state(float(t_pub))
+        lev, own = ctx if ctx is not None else (self._lever(float(t_pub)), self._ship_state(float(t_pub)))
+        r, v = x[0:3] + lev, x[3:6].copy()                              # (F1: from the centre of gravity)
         frame = "ship"
         if own is not None:
             r, v, frame = r + own[0], v + own[1], "inertial"
-        return {"t_s": float(t_pub), "track": int(tr.tid), "kind": "state", "t_est_s": float(t_pub),
+        return (float(t_pub), int(tr.tid), frame, r, v, x, p, str(tr.cms_identity), self._sent_view(tr)[1])
+
+    @classmethod
+    def _msg_of(cls, raw) -> dict:
+        """The "state" message of a _state_raw record (a message already built is returned as it is)."""
+        if isinstance(raw, dict):
+            return raw
+        t_pub, tid, frame, r, v, x, p, ident, cls_ = raw
+        return {"t_s": t_pub, "track": tid, "kind": "state", "t_est_s": t_pub,
                 "frame": frame, "r_km": [float(a) for a in r], "v_kms": [float(a) for a in v],
-                "sigma_r_km": self._range_sigma_km(x, p), "sigma_deg": self._ang_sigma_deg(x, p),
-                "sigma_v_kms": self._vel_sigma_kms(p),                  # (DL-SIGV)
-                "identity": str(tr.cms_identity), "cls": self._sent_view(tr)[1]}
+                "sigma_r_km": cls._range_sigma_km(x, p), "sigma_deg": cls._ang_sigma_deg(x, p),
+                "sigma_v_kms": cls._vel_sigma_kms(p),                   # (DL-SIGV)
+                "identity": ident, "cls": cls_}
+
+    def _state_msg(self, tr: Track, t_pub: float, ctx: Optional[tuple] = None) -> dict:
+        """(D4) The track's "state" message at t_pub (its state extrapolated to t_pub, t_est_s = t_pub: _state_raw)."""
+        return self._msg_of(self._state_raw(tr, t_pub, ctx))
 
     def _publish(self, tr: Track, t_pub: float) -> None:
         """(Data link D2, D4, D5) The track's state sent at t_pub (a "state" message, _state_msg); an ORT never
@@ -532,12 +554,12 @@ class TrackManager:
         for tid in sorted(new - self.rv_engaged):
             hist = self._rv_hist.pop(tid, None)
             if hist:
-                self.rv_link.extend(hist)
+                self.rv_link.extend(self._msg_of(raw) for raw in hist)
         self.rv_engaged = new
 
     def rv_history(self, tid: int) -> List[dict]:
         """(RV-3) The buffered recent states of a track, oldest first (to prime the feed before a truth rebuild)."""
-        return list(self._rv_hist.get(int(tid), ()))
+        return [self._msg_of(raw) for raw in self._rv_hist.get(int(tid), ())]
 
     def _publish_rv_due(self, t0: float) -> None:
         """(RV-0.1/RV-3) The radar -> RV guidance feed, emitted from the CMS cycle at t0 (an absolute multiple of
@@ -550,18 +572,24 @@ class TrackManager:
         m = self._rv_next
         if not self.rv_engaged:
             m = max(m, math.floor(t0 / RV_PERIOD_S) * RV_PERIOD_S - (RV_HIST_LEN - 2) * RV_PERIOD_S)
+        # (RT-PERF P5, 17 December 2026: the lever and the ship's state of the instant m computed once for all the
+        # tracks, at the first one that needs them -- the same floats; the ring buffer keeps the raw state, its
+        # message built only when read: rv_history, set_rv_engaged -- the same message)
         while m <= t0 + 1e-9:
+            ctx = None
             for tid in sorted(self.tracks):
                 tr = self.tracks[tid]
                 if tr.ort:
                     continue
+                if ctx is None:
+                    ctx = (self._lever(float(m)), self._ship_state(float(m)))
                 if tid in self.rv_engaged:
-                    self.rv_link.append(self._state_msg(tr, m))
+                    self.rv_link.append(self._state_msg(tr, m, ctx))
                 else:
                     hist = self._rv_hist.get(tid)
                     if hist is None:
                         hist = self._rv_hist[tid] = deque(maxlen=RV_HIST_LEN)
-                    hist.append(self._state_msg(tr, m))
+                    hist.append(self._state_raw(tr, m, ctx))
             m += RV_PERIOD_S
         self._rv_next = m
 
@@ -657,6 +685,7 @@ class TrackManager:
         self._tid += 1
         if math.isfinite(getattr(j, "rcs_db", math.nan)):
             tr.rcs["S"].append(float(j.rcs_db))
+            tr.win = next(_WIN)
         self.tracks[tr.tid] = tr
         tr.job = int(j.jid)
         tr.mode = self._mode_for(tr, t_dec)
@@ -1140,7 +1169,9 @@ class TrackManager:
         # (RT-PERF V3, 16 December 2026: the RCS and manoeuvre statistics depend only on the measures' windows, read
         # at every engine step's snapshot -- the chi-square z alone 0.12 ms a track -- so computed again only when a
         # window changed: the same values; speed and its sigma, from the state at t, every time)
-        key = (tuple((b, tuple(q)) for b, q in tr.rcs.items()), tuple(tr.nis))
+        # (RT-PERF P9, 17 December 2026: the key is the stamp of the windows' last change -- unique in the process, set
+        # at each append, the only changes --, not the windows' whole content rebuilt; a track never stamped: content)
+        key = tr.win or (tuple((b, tuple(q)) for b, q in tr.rcs.items()), tuple(tr.nis))
         memo = self._char_memo.get(tr.tid)
         if memo is not None and memo[0] == key:
             out = dict(memo[1])
@@ -1297,12 +1328,11 @@ class TrackManager:
         for qb, (cx, cy, ku, kv) in enumerate(beams):
             t_b = t_s + (qb * sc.ku_look_s if seq else 0.0)
             db = offset_dir(d_s, n_f, e_u, cx * hp, cy * hp) if (cx or cy) else d_s
-            lk = Look(look_id=look_id(), t_s=float(t_b), face=int(face), band="Ku",
-                      dir_ship=tuple(float(a) for a in db), freq_ghz=sc.f_ku, pol="V", waveform=f"{tr.sid}:ku",
-                      hpbw_deg=hp)
+            lk = Look.trusted(look_id=look_id(), t_s=float(t_b), face=int(face), band="Ku",
+                              dir_ship=tuple(float(a) for a in db), freq_ghz=sc.f_ku, pol="V",
+                              waveform=f"{tr.sid}:ku", hpbw_deg=hp)
             cm.looks.append(lk)
-            if len(cm.look_info) > 200000:
-                cm.look_info.clear()
+            cm.info_room()
             cm.look_info[int(lk.look_id)] = (max(r_pred, 0.0), float(sc.ku_look_s))
             self.looks_n += 1
             for e in oracle(lk):
@@ -1325,6 +1355,7 @@ class TrackManager:
             # (G1) the Ku RCS measured: the echo's apparent RCS scaled by the measured over the mean SNR
             tr.rcs["Ku"].append(float(e.rcs_dbsm) - float(e.path_loss_db)
                                 + 10.0 * math.log10(max(z - 1.0, 1e-3) / max(snr, 1e-12)))
+            tr.win = next(_WIN)
             self._advance(tr, t_b)
             sig = K_ML_KU * hp / math.sqrt(max(snr, 1e-12))
             ex = cm.bias_deg + sig * float(cm.rng.standard_normal())

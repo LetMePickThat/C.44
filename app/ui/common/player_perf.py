@@ -19,6 +19,9 @@ written to <work file>.player_perf.txt (overwritten at each opening of the playe
   view.render      the VTK render of the window (GPU commands issued and waited for), from its start / end events
   view.gap         the event loop between two frames (Qt, the mouse, the paint)
 with the frames per second, x asked, x achieved and the scenario time advanced per wall second.
+
+Switched by tool.display.perf_log (radar_system.toml): off, new_log() gives None, every Timed section is then a no-op
+and nothing is written (the engine process should then not collect its rows either: ENABLED).
 """
 from __future__ import annotations
 
@@ -26,6 +29,15 @@ import threading
 import time
 from collections import defaultdict
 from typing import Dict, List, Optional
+
+from infra.params import P
+
+ENABLED = bool(P.get("tool.display.perf_log"))   # the Player's perf log written (a measurement tool)
+
+
+def new_log(path: Optional[str]) -> Optional["PerfLog"]:
+    """The play's perf log (path: the file written), or None when tool.display.perf_log is off."""
+    return PerfLog(path) if ENABLED else None
 
 
 class PerfLog:

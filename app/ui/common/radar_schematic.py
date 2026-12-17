@@ -75,14 +75,14 @@ C_OK = QColor(T.DATA)
 C_WARN = QColor(T.CAUTION)
 C_ALERT = QColor(T.WARNING)
 C_KU = QColor(T.FOCUS)
-C_TRACK = QColor("#15181b")                 # a bar's empty track
+C_TRACK = QColor(T.BAR_TRACK)                 # a bar's empty track
 C_COOL = QColor(T.COOLANT_COLOR)            # the cooling bus and feeds: the coolant as water (commodity table,
                                             # user 13 December 2026)
 C_POWER = QColor(T.COMMODITY_COLORS["electric"])   # the electrical bus and the power into the faces' transmitters
                                                    # (user, 15 December 2026; was the table's "other")
 # (every colour of this schematic: Documentation/game_ui/Schematic_colors.md)
-C_RF_S = QColor("#2f9a62")                  # the S band's RF line (the values' green, darker)
-C_RF_KU = QColor("#2f95aa")                 # the Ku band's RF line (cyan, darker)
+C_RF_S = QColor(T.RF_S)                  # the S band's RF line (the values' green, darker)
+C_RF_KU = QColor(T.RF_KU)                 # the Ku band's RF line (cyan, darker)
 C_FLOW = QColor(T.LINE_2)                   # the data's flow (echoes, detections, confirmations)
 
 # a load amber from, red from; the tracks' lag shown above (tool.display.status_*)
@@ -90,7 +90,9 @@ LOAD_WARN = float(P.get("tool.display.status_load_warn"))
 LOAD_ALERT = float(P.get("tool.display.status_load_alert"))
 LAG_WARN_S = float(P.get("tool.display.status_lag_warn_s"))
 SHED_TAG = {1: "P5", 2: "P4"}
-TREND_S = 60.0                              # s of wall time in the sparklines
+TREND_S = float(P.get("tool.display.status_trend_s"))   # s of wall time in the sparklines
+TREND_POINTS = int(P.get("tool.display.status_trend_points"))   # a sparkline's sampling over TREND_S: two samples
+#   apart are TREND_S / TREND_POINTS apart at least (a faster caller's samples merged into the last one)
 LOG_DECADES = 4                             # the log bars: 0.01 % .. 100 %
 
 # geometry, in the layout's base units (px at HMI SIZE 100 %; see _k)
@@ -265,7 +267,7 @@ def digest(name: str, load: Optional[dict], thermal: Optional[dict], rates: Opti
             c = max(t["class_probs"], key=t["class_probs"].get)
             cnt[c] = cnt.get(c, 0) + 1
         d["classes"] = sorted(cnt.items())
-        from ui.common.sim_view import track_name
+        from ui.common.track_names import track_name
         top = max(trs, key=lambda t: (t["level"], -t["track"]))
         d["top"] = (track_name(top["track"]), int(top["level"]),
                     sorted(top["class_probs"].items(), key=lambda kv: -kv[1])[:3])
@@ -317,15 +319,23 @@ def digest(name: str, load: Optional[dict], thermal: Optional[dict], rates: Opti
 
 
 class _Trend:
-    """A ring buffer of (wall time, value) over the last TREND_S."""
+    """A buffer of (wall time, value) over the last TREND_S, sized by time (audit 3, 17 December 2026: a fixed 600
+    samples covered TREND_S only while the caller sampled at 10 Hz at most): a sample closer than TREND_S /
+    TREND_POINTS to the one before the last replaces the last, so the buffer always spans TREND_S with at most about
+    2 x TREND_POINTS samples whatever the caller's rate (none merged at 10 Hz and under, as before), the latest value
+    always the last one."""
     __slots__ = ("buf",)
 
     def __init__(self):
-        self.buf: deque = deque(maxlen=600)
+        self.buf: deque = deque()
 
     def add(self, t: float, v) -> None:
         if _fin(v):
-            self.buf.append((t, float(v)))
+            b = self.buf
+            if len(b) >= 2 and t - b[-2][0] < TREND_S / TREND_POINTS:
+                b[-1] = (t, float(v))
+            else:
+                b.append((t, float(v)))
         while self.buf and self.buf[0][0] < t - TREND_S:
             self.buf.popleft()
 
@@ -558,7 +568,7 @@ class RadarSchematic(QWidget):
             p.drawText(PAD, PAD + fm.ascent(), "NO RADAR RUNNING")
             p.end()
             return
-        key = (self.width(), self.height(), fm.height(), k, self._foot_lines())
+        key = (self.width(), self.height(), fm.height(), k, self._foot_lines(), self.devicePixelRatioF())
         if self._static is None or self._static_key != key:
             self._static = self._draw_static()
             self._static_key = key
@@ -686,7 +696,9 @@ class RadarSchematic(QWidget):
 
     # ---- the static layer
     def _draw_static(self) -> QPixmap:
-        pm = QPixmap(self.width(), self.height())
+        dpr = self.devicePixelRatioF()               # (the screen's scaling: drawn at its pixels, not stretched; audit 3)
+        pm = QPixmap(max(1, round(self.width() * dpr)), max(1, round(self.height() * dpr)))
+        pm.setDevicePixelRatio(dpr)
         pm.fill(C_BG)
         p = QPainter(pm)
         p.scale(self._k(), self._k())

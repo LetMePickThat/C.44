@@ -11,6 +11,7 @@ body is), sampled every tool.loop.ground_sky_step_s of scenario time [D] 1 s.
 """
 from __future__ import annotations
 
+import logging
 import math
 from typing import Callable, Dict, Optional
 
@@ -30,6 +31,8 @@ class GroundGate:
         self.surfaces_at = surfaces_at
         self.step_s = max(float(step_s), 1e-3)
         self._cache: Dict[int, tuple] = {}
+        self.n_errors = 0                       # (C3) samples the world could not give (not cached: asked again)
+        self.last_error: Optional[str] = None
 
     @property
     def active(self) -> bool:
@@ -42,8 +45,17 @@ class GroundGate:
                 self._cache.clear()
             try:
                 s = tuple(self.surfaces_at(k * self.step_s) or ())
-            except Exception:  # noqa: BLE001 -- a sky the world cannot give: no surface, nothing stopped
-                s = ()
+            except Exception as exc:  # noqa: BLE001 -- (C3, 17 December 2026) a sky the world cannot give now
+                # (e.g. its truth not computed that far yet): no surface for this call, nothing stopped (the false
+                # alarms drawn out to the volume's range: the conservative side), NOT cached -- the sample is asked
+                # again at the next call --, said once per gate in the log, counted (n_errors, last_error)
+                self.n_errors += 1
+                self.last_error = f"{type(exc).__name__}: {exc}"
+                if self.n_errors == 1:
+                    logging.getLogger(__name__).warning("ground gate: the surfaces at t = %.3f s not available "
+                                                        "(%s): no surface stop for that sample until they are",
+                                                        k * self.step_s, self.last_error)
+                return ()
             self._cache[k] = s
         return s
 

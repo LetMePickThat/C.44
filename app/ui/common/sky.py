@@ -1,6 +1,7 @@
 """Star background of the scenario tool's 3D views (user, 29 October 2026): the stars of the Yale Bright Star
 Catalogue (to about magnitude 6.5) at their J2000 directions, and on demand the lines of the 88 constellations
-(assets/sky, tools/gen_sky.py).
+(assets/sky, tools/gen_sky.py; built but never switched on today: every caller passes lines_on=False, user 12 December
+2026 -- kept as a switch, tests/test_sim.py checks the lines stay hidden).
 
 The stars are at infinity: the same sky from anywhere in the Solar System (no parallax at this scale). They are drawn
 in a renderer of their own under the scene (render window layer 0; the scene's renderer goes to layer 1 and is
@@ -23,6 +24,10 @@ import numpy as np
 import pyvista as pv
 import vtk
 
+from infra.params import P
+from ui.common import camera_util as cu
+from ui.theme import tokens as _tk
+
 SKY_DIR = Path(__file__).resolve().parents[2] / "assets" / "sky"
 STARS_FILE = SKY_DIR / "stars.csv"
 LINES_FILE = SKY_DIR / "constellation_lines.json"
@@ -31,14 +36,14 @@ ATTRIBUTIONS = ("Stars: Yale Bright Star Catalogue, 5th rev. ed. (Hoffleit & War
 
 # size (px) and brightness of a star from its V magnitude (D, assistant's choice): the brightest stars SIZE_PX[0],
 # magnitude 6.5 SIZE_PX[1]; brightness from 1 (magnitude <= 1) down to FAINT at 6.5
-SIZE_PX = (5.5, 1.5)
-SIZE_CLASSES = 8                                  # point sizes (one actor each)
+SIZE_PX = tuple(float(x) for x in P.get("tool.display.sky_star_size_px"))
+SIZE_CLASSES = int(P.get("tool.display.sky_size_classes"))   # point sizes (one actor each)
 MAG_RANGE = (-1.5, 6.5)
-FAINT = 0.5
+FAINT = float(P.get("tool.display.sky_faint"))
 BV_RGB = ((-0.4, (155, 176, 255)), (-0.2, (170, 191, 255)), (0.0, (202, 215, 255)), (0.3, (248, 247, 255)),
           (0.6, (255, 244, 234)), (1.0, (255, 222, 180)), (1.5, (255, 204, 111)), (2.0, (255, 180, 90)))
 BV_DEFAULT = 0.6                                  # a star without B-V: about solar
-LINE_COLOR = "#5b7bb0"                            # constellation lines: discreet over the dark background
+LINE_COLOR = _tk.SKY_LINE                            # constellation lines: discreet over the dark background
 LINE_OPACITY = 0.55
 SKY_RADIUS = 1.0                                  # the sky's sphere (its own camera at its centre)
 
@@ -130,11 +135,13 @@ class Sky:
         win.AddRenderer(self.ren)
         self.star_actors = self._stars()
         self.line_actor = self._lines()
+        self._dots: Optional[vtk.vtkActor] = None    # the planets' dots (set_dots): one actor, its data replaced
+        self._dots_key: Optional[tuple] = None
         self._m = vtk.vtkMatrix4x4()
         for a in self.star_actors + ([self.line_actor] if self.line_actor else []):
             a.SetUserMatrix(self._m)
             self.ren.AddActor(a)
-        plotter.renderer.AddObserver("StartEvent", lambda *_a: self.sync())
+        cu.render_hub(plotter).add(self.sync)          # (before every render: the view's render dispatcher)
         self.set_visible(True, False)
 
     def _stars(self) -> List[vtk.vtkActor]:
@@ -178,20 +185,34 @@ class Sky:
 
     def set_dots(self, dirs: np.ndarray, rgb: np.ndarray, size_px: float) -> None:
         """Dots at directions (n, 3) of the scene's axes as seen from its camera (the planets too small to draw,
-        user 29 October 2026): on the sky's sphere, under the scene (a body in front hides them), at size_px."""
-        a = getattr(self, "_dots", None)
-        if a is not None:
-            self.ren.RemoveActor(a)
-            self._dots = None
+        user 29 October 2026): on the sky's sphere, under the scene (a body in front hides them), at size_px
+        (audit 3, 17 December 2026: one actor made once, hidden when there is no dot, its points replaced only when they
+        change; a new actor and mapper at every frame and camera change before)."""
+        dirs = np.asarray(dirs, float).reshape(-1, 3)
+        rgb = np.asarray(rgb, np.uint8).reshape(-1, 3)
+        a = self._dots
         if not len(dirs):
+            if a is not None:
+                a.SetVisibility(False)
+            self._dots_key = None
             return
-        mesh = pv.PolyData(SKY_RADIUS * np.asarray(dirs, float))
-        mesh.point_data["rgb"] = np.asarray(rgb, np.uint8)
-        a = _actor(mesh, True)
+        key = (dirs.tobytes(), rgb.tobytes(), float(size_px))
+        if a is not None and key == self._dots_key:
+            a.SetVisibility(True)
+            return
+        mesh = pv.PolyData(SKY_RADIUS * dirs)
+        mesh.point_data["rgb"] = rgb
+        if a is None:
+            a = _actor(mesh, True)
+            a.GetProperty().SetRenderPointsAsSpheres(True)
+            self.ren.AddActor(a)
+            self._dots = a
+        else:
+            mesh.point_data.active_scalars_name = "rgb"
+            a.GetMapper().SetInputData(mesh)
         a.GetProperty().SetPointSize(float(size_px))
-        a.GetProperty().SetRenderPointsAsSpheres(True)
-        self.ren.AddActor(a)
-        self._dots = a
+        a.SetVisibility(True)
+        self._dots_key = key
 
     def set_visible(self, stars_on: bool, lines_on: bool) -> None:
         """Skybox (stars_on) or the plain background; the constellation lines with the skybox only."""

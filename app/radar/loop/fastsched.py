@@ -408,6 +408,17 @@ def advance_band(b, t_until, align, band_l, band_t,
 
 
 # ----------------------------------------------------------------------------------------------- the wrapper
+def _ranges(starts, counts) -> np.ndarray:
+    """The concatenated ranges [starts[i], starts[i] + counts[i]) in order (an empty range for a count <= 0)."""
+    starts = np.asarray(starts, np.int64).reshape(-1)
+    counts = np.maximum(np.asarray(counts, np.int64).reshape(-1), 0)
+    tot = int(counts.sum())
+    if tot == 0:
+        return np.zeros(0, np.int64)
+    off = np.arange(tot, dtype=np.int64) - np.repeat(np.cumsum(counts) - counts, counts)
+    return np.repeat(starts, counts) + off
+
+
 class FastScheduler:
     """radar.loop.schedule.OnlineScheduler on arrays: advance(t_until) -> the events started before t_until (and those filling
     the last slots), sorted as the Python scheduler: a dict of arrays (t_s, duration_s, face, band 0 S / 1 Ku, src,
@@ -521,6 +532,12 @@ class FastScheduler:
         self.ev_f, self.ev_i, self.n_ev = np.zeros((ev_cap, 3)), np.zeros((ev_cap, 3), np.int64), np.zeros(1, np.int64)
         self.pz_f, self.pz_i, self.n_pz = np.zeros((4096, 2)), np.zeros(4096, np.int64), np.zeros(1, np.int64)
         self._pauses: List[Tuple[int, float, float]] = []
+        # (endless play, 17 December 2026) the Player bounds what only the tests and the headless journal read: the
+        # recharge pauses not recorded, the executed injected tasks' labels forgotten (forget_jobs), the slots no
+        # query can reach any more dropped (prune_slots); none of them feeds the scheduling (the same events)
+        self.record_pauses = True
+        self.bounded = False
+        self.generation = 0                          # bumped by adopt (its sources renumbered: LiveLoad's costs)
         # ---- the geometry of every pointing (as OnlineScheduler._looks, computed once)
         self._pointings(pts)
         self.look_id = 0
@@ -643,8 +660,9 @@ class FastScheduler:
         self._chunks.append((self.ev_f[:n].copy(), self.ev_i[:n].copy()))
         self.n_ev[0] = 0
         m = int(self.n_pz[0])
-        for j in range(m):
-            self._pauses.append((int(self.pz_i[j]), float(self.pz_f[j, 0]), float(self.pz_f[j, 1])))
+        if self.record_pauses:                       # (only pauses() reads them: tests; the Player does not record)
+            for j in range(m):
+                self._pauses.append((int(self.pz_i[j]), float(self.pz_f[j, 0]), float(self.pz_f[j, 1])))
         self.n_pz[0] = 0
 
     # ------------------------------------------------------------------------------------------- gap E
@@ -1037,7 +1055,48 @@ class FastScheduler:
         self.lane_lim, self.lane_ratio, self.lane_harm = new.lane_lim.copy(), new.lane_ratio.copy(), new.lane_harm.copy()
         self.plans = {**self.plans, **new.plans}
         self.scans = {**self.scans, **new.scans}
+        rep["frames_retired"], rep["dwells_retired"] = self._retire_frames()
+        self.generation += 1
         return rep
+
+    def _retire_frames(self) -> Tuple[int, int]:
+        """(RT-PERF P6, 17 December 2026: an endless play re-lays its scans at every turn, each changed frame appended)
+        The frames no source holds any more (a source's frames replaced at an adopt; an idle source keeps its own, for
+        a later match and the revisit keys) and the dwells of no kept frame nor queued task (the heap's and the task
+        after a pause) dropped, the kept ones renumbered in their order (each source's frames, each frame's dwells stay
+        contiguous). The scheduling reads a dwell only through its frame or its queued task, the events give pointings
+        (d_p0, kept: the pointings are never renumbered), so the events are the same. Returns (frames, dwells) dropped."""
+        nf, nd = len(self.f_nd), len(self.d_dur)
+        fr = np.flatnonzero(self.src_i[:, 1] == K_FRAMES) if len(self.src_i) else np.zeros(0, np.int64)
+        keep_f = np.zeros(nf, bool)
+        keep_f[_ranges(self.src_i[fr, 2], self.src_i[fr, 3])] = True
+        kf = np.flatnonzero(keep_f)
+        keep_d = np.zeros(nd, bool)
+        keep_d[_ranges(self.f_d0[kf], self.f_nd[kf])] = True
+        for l in range(self.n_lanes):
+            dw = self.hi[l, :int(self.hn[l]), 1]
+            keep_d[dw[dw >= 0]] = True
+            if self.has_after[l] and self.ai[l, 1] >= 0:
+                keep_d[int(self.ai[l, 1])] = True
+        n_f, n_d = nf - len(kf), nd - int(keep_d.sum())
+        if n_f == 0 and n_d == 0:
+            return 0, 0
+        if not len(kf) and not keep_d.any():         # (no frame left: the placeholders of a scheduler with none)
+            self.f_d0, self.f_nd = np.array([0], np.int64), np.array([1], np.int64)
+            self.d_dur, self.d_p0, self.d_np = np.array([0.0]), np.array([0], np.int64), np.array([0], np.int64)
+            return n_f, n_d
+        f_new = np.concatenate([[0], np.cumsum(keep_f)]).astype(np.int64)     # old index -> kept ones before it
+        d_new = np.concatenate([[0], np.cumsum(keep_d)]).astype(np.int64)
+        self.src_i[fr, 2] = f_new[self.src_i[fr, 2]]
+        for l in range(self.n_lanes):
+            k = int(self.hn[l])
+            dw = self.hi[l, :k, 1]
+            self.hi[l, :k, 1] = np.where(dw >= 0, d_new[np.maximum(dw, 0)], dw)
+            if self.has_after[l] and self.ai[l, 1] >= 0:
+                self.ai[l, 1] = d_new[int(self.ai[l, 1])]
+        self.f_d0, self.f_nd = d_new[self.f_d0[kf]], self.f_nd[kf].copy()
+        self.d_dur, self.d_p0, self.d_np = self.d_dur[keep_d].copy(), self.d_p0[keep_d].copy(), self.d_np[keep_d].copy()
+        return n_f, n_d
 
     def _dwell_key(self, q0: int, nq: int, sec_map: Optional[np.ndarray] = None) -> bytes:
         """(RT-5) The content of the pointings q0 .. q0 + nq (direction cosines, face, frequency, beam width, scan
@@ -1063,14 +1122,19 @@ class FastScheduler:
 
     def live_pointings(self) -> np.ndarray:
         """(RT-5) The pointings of the frames the sources play now (the others: retired by a hot update, kept for
-        the work in flight)."""
-        live = np.zeros(len(self.p_sector), bool)
-        for s in range(len(self.src_i)):
-            if self.src_i[s, 1] != K_FRAMES or not (math.isfinite(self.src_next[s]) or self.src_held[s]):
-                continue
-            for f in range(int(self.src_i[s, 2]), int(self.src_i[s, 2] + self.src_i[s, 3])):
-                for d in range(int(self.f_d0[f]), int(self.f_d0[f] + self.f_nd[f])):
-                    live[int(self.d_p0[d]):int(self.d_p0[d] + self.d_np[d])] = True
+        the work in flight). (RT-PERF P6, 17 December 2026: the source -> frame -> dwell -> pointing ranges expanded
+        on arrays, the same set as the former loops.)"""
+        n = len(self.p_sector)
+        live = np.zeros(n, bool)
+        if not len(self.src_i):
+            return live
+        on = (self.src_i[:, 1] == K_FRAMES) & (np.isfinite(np.asarray(self.src_next, float))
+                                               | np.asarray(self.src_held, bool))
+        s = np.flatnonzero(on)
+        f = _ranges(self.src_i[s, 2], self.src_i[s, 3])
+        d = _ranges(self.f_d0[f], self.f_nd[f])
+        p = _ranges(self.d_p0[d], self.d_np[d])
+        live[p[(p >= 0) & (p < n)]] = True
         return live
 
     # ------------------------------------------------------------------------------------------- views
@@ -1078,28 +1142,66 @@ class FastScheduler:
         """(key of each pointing, sector index of each key): the pointings at the same rank of their source's
         successive frames (the lattice shifts of one scan, scanorder.N_SHIFTS) share a key, so two looks of one key
         are the scan coming back to the same place (the revisit played, user 12 December 2026); -1: not a scan's."""
+        # (RT-PERF P6, 17 December 2026: on arrays, the same result as the former loops: the raw (pointing, (source,
+        # rank, beam)) list in the same order, the key numbers given in the order of first appearance, a pointing met
+        # twice keeping the last one's key, the sector of a key its first pointing's)
         n = len(self.p_sector)
         key = np.full(n, -1, np.int64)
-        raw = []
+        parts = []
         for s in range(len(self.src_i)):
             if self.src_i[s, 1] != K_FRAMES:
                 continue
             f0, nf = self.src_i[s, 2], self.src_i[s, 3]
             n_min = int(self.f_nd[f0:f0 + nf].min())      # (a rank only the longer frames have: not measured,
-            for f in range(f0, f0 + nf):                    # it comes back once in N_SHIFTS scans)
-                for r, d in enumerate(range(self.f_d0[f], self.f_d0[f] + min(int(self.f_nd[f]), n_min))):
-                    for q in range(int(self.d_np[d])):
-                        raw.append((int(self.d_p0[d]) + q, (s, r, q)))
-        if not raw:
+            fr = np.arange(int(f0), int(f0 + nf), dtype=np.int64)   # it comes back once in N_SHIFTS scans)
+            if not len(fr):
+                continue
+            cnt = np.minimum(self.f_nd[fr].astype(np.int64), n_min)
+            d = _ranges(self.f_d0[fr], cnt)
+            r = d - np.repeat(np.asarray(self.f_d0[fr], np.int64), np.maximum(cnt, 0))
+            nq = np.asarray(self.d_np[d], np.int64)
+            p = _ranges(self.d_p0[d], nq)
+            q = p - np.repeat(np.asarray(self.d_p0[d], np.int64), np.maximum(nq, 0))
+            if len(p):
+                parts.append(np.stack([p, np.full(len(p), s, np.int64), np.repeat(r, np.maximum(nq, 0)), q], axis=1))
+        if not parts:
             return key, np.zeros(0, np.int64)
-        ids: Dict[tuple, int] = {}
-        sec = []
-        for p, k in raw:
-            if k not in ids:
-                ids[k] = len(ids)
-                sec.append(int(self.p_sector[p]))
-            key[p] = ids[k]
-        return key, np.array(sec, np.int64)
+        raw = np.concatenate(parts)                          # (m, 4): pointing, source, rank, beam
+        _u, first, inv = np.unique(raw[:, 1:], axis=0, return_index=True, return_inverse=True)
+        inv = np.asarray(inv).reshape(-1)
+        order = np.argsort(first, kind="stable")             # the keys in their order of first appearance
+        num = np.empty(len(first), np.int64)
+        num[order] = np.arange(len(first), dtype=np.int64)
+        ids = num[inv]
+        pts = raw[:, 0]
+        up, li = np.unique(pts[::-1], return_index=True)     # (each pointing's last appearance)
+        key[up] = ids[len(pts) - 1 - li]
+        sec = np.asarray(self.p_sector, np.int64)[pts[first[order]]]
+        return key, sec.astype(np.int64)
+
+    def prune_slots(self, t_min: float) -> int:
+        """(Endless play, 17 December 2026) The common slots that end before t_min dropped (per band, once at least
+        half of them can go: amortised), when no query can reach them any more: the caller (FastEngine._round, at
+        a round's start, before its snapshot) gives the earliest instant still asked (the scheduler's present, the
+        pending looks and stages). The slots are in time order and do not overlap, so _blocked / slots() answer
+        every query at or after t_min with the same slot. The slots dropped."""
+        out = 0
+        for b in range(self.sl.shape[0]):
+            n = int(self.n_sl[b])
+            if n == 0:
+                continue
+            k = int(np.searchsorted(self.sl[b, :n, 1], float(t_min), side="left"))
+            if k > 0 and 2 * k >= n:
+                self.sl[b, :n - k] = self.sl[b, k:n].copy()
+                self.n_sl[b] = n - k
+                out += k
+        return out
+
+    def forget_jobs(self, jobs) -> None:
+        """(Endless play, 17 December 2026) The labels of injected tasks already executed and read (the Player,
+        after its step's meters): an executed task never comes back."""
+        for j in jobs:
+            self._jobs.pop(int(j), None)
 
     def slots(self, band: str) -> np.ndarray:
         bi = BANDS.index(band)
