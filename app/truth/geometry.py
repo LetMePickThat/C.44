@@ -156,7 +156,18 @@ def states_at_many(truth: Truth, ts, rows=None) -> Tuple[np.ndarray, np.ndarray]
     nt, tl = len(t), truth.t_s
     r = np.full((nt, len(idx), 3), np.nan)
     v = np.full((nt, len(idx), 3), np.nan)
+    t_sd = np.full(len(idx), np.inf)
+    rv = getattr(truth, "rv", {})
+    if rv and any(rec.get("self_destruct_time_s") is not None for rec in rv.values()):
+        row_of_id = {oid: i for i, oid in enumerate(truth.ids)}     # (RV-4: self-destruction ends existence)
+        q_of_row = {int(row): q for q, row in enumerate(idx)}
+        for oid, rec in rv.items():
+            if rec.get("self_destruct_time_s") is not None:
+                q = q_of_row.get(row_of_id.get(oid))
+                if q is not None:
+                    t_sd[q] = float(rec["self_destruct_time_s"])
     ex = (t[:, None] >= truth.t_appear_s[idx][None, :] - 1e-9) & ~(t[:, None] >= truth.t_impact_s[idx][None, :] - 1e-9)
+    ex &= ~(t[:, None] >= t_sd[None, :] - 1e-9)
     ex[:, idx == 0] = True                                         # (the ship, row 0, always)
     cols = np.flatnonzero(ex.any(axis=0))
     if not nt or not len(cols):

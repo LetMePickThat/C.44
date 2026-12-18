@@ -778,7 +778,7 @@ class TrackManager:
                             self._drop(tr.tid, t0)             # (data link D5: an ORT is never sent)
                             self._rv_drop(tr.tid, t0)          # (RV-4: an ORT is never a target)
                             self._rv_hist.pop(tr.tid, None)    # (RV-3)
-                    elif ort and info.split(" ")[0] != tr.ort_info.split(" ")[0]:    # (ORT-H D2: confirmed / provisional)
+                    elif ort and info != tr.ort_info:       # (ORT-H D2: confirmed / provisional / link number)
                         self._event(tr, t0, "ORT " + info.split(" ")[0], why=info)
                     tr.ort_info = info
                     if ort:                                    # (ORT: the system's identity and class, no operator's)

@@ -383,8 +383,23 @@ def validate(sc: dict) -> List[str]:
         _check_orbit(ship.get("orbit"), "ship.orbit", err, relative_ok=False)
         _check_manoeuvres(ship.get("manoeuvres", []), "ship", err, duration)
         _check_launches(ship, "ship", err, duration, is_ship=True)
-        if "cells" in ship:                     # the launch cells' inventory (display only)
+        if "cells" in ship:                     # the launch cells' inventory
+            n_err = len(err)
             cells.check(ship["cells"], "ship.cells", err)
+            if len(err) == n_err:               # only a well-formed inventory can be consumed
+                inv = cells.build(ship["cells"])
+                ls = ship.get("launches", [])
+                if isinstance(ls, list) and all(isinstance(la, dict) and _num(la.get("t_s")) for la in ls):
+                    for k, la in sorted(enumerate(ls), key=lambda p: float(p[1]["t_s"])):
+                        if not isinstance(la, dict) or la.get("cancelled"):
+                            continue
+                        n = la.get("n", 1)
+                        if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+                            continue            # _check_launches already reports the invalid n
+                        left = cells.rounds_left(inv)
+                        taken = cells.consume(inv, n)
+                        if len(taken) < n:
+                            err.append(f"ship.launches[{k}]: VLS: {left} round(s) left, {n} asked")
         name = ship.get("name", DEFAULT_SHIP_NAME)
         if not isinstance(name, str) or not name.strip():
             err.append("ship: its name must be a non-empty text")

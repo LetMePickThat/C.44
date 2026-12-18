@@ -925,6 +925,9 @@ class LiveSim:
             mine = np.array([r.launch is not None and r.launch[0] == "ship" for r in self.rows]) & self.spawned
             b, c = kl.pick_block(wanted, int((self.rv_block[mine] == 1).sum()),
                                  int((self.rv_block[mine] == -1).sum()))
+            if b not in (-1, 1) or not 0 <= c < kl.RV.cells_per_block:
+                self.rv_block[i], self.rv_cell[i] = 0, -1          # an unknown cell never crashes the launch
+                return False
             self.rv_block[i], self.rv_cell[i] = b, c
             rel = m @ (kl.niso_cell(b, c) + env.ARRAY_FROM_CG_M)   # from the centre of gravity, m, ICRF
             normal = m[:, 1] * b                          # the cell's axis: ship +Y or -Y

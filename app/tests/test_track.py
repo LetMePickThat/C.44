@@ -309,13 +309,12 @@ def _bare_tm():
     """A track manager without a session: only what the gates, the filter, the merge and the re-offer use."""
     from types import SimpleNamespace
     from radar.loop import track as lt
-    from cms import cms
-    tm = lt.TrackManager.__new__(lt.TrackManager)
-    tm.cm = SimpleNamespace(rng=np.random.default_rng(1), q=0.01)
+    tm = lt.TrackManager(
+        SimpleNamespace(rng=np.random.default_rng(1), q=0.01),
+        {"global": {}, "sectors": []},
+    )
     tm.secs = {"S01": {}}
-    tm.tracks, tm.events, tm.due_ev, tm._tid = {}, [], {}, 0
-    tm.cms, tm.cms_cycle = cms.ProvisionalCMS(), 10 ** 9           # (a CMS cycle already scheduled)
-    tm._reset_tm1()
+    tm.cms_cycle = 10 ** 9                                           # (a CMS cycle already scheduled)
     tm._mode_for = lambda tr, t: "tws"                              # (no volume: no Ku update scheduled)
     tm.link = []                                                    # (the data link's messages)
     return tm

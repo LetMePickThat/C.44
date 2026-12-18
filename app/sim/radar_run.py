@@ -251,6 +251,29 @@ class StreamWorld:
     def _lock(self):
         return self.worker.lock if self.worker is not None else self._nolock
 
+    def rv_over(self, kid: str) -> Optional[float]:
+        """The current truth instant at which a RV's guidance is over, or None while it is unknown.
+        Read only the current LiveSim state under the stream lock: never a future truth read. PN done needs
+        no further target states; impact and self-destruction keep their recorded instants."""
+        with self._lock():
+            sim = self.stream.sim
+            i = sim.idx.get(kid)
+            if i is None:
+                return None
+            rec = sim.rv_record().get(kid)
+            if rec is None:
+                return None
+            ends = []
+            if math.isfinite(float(sim.t_impact[i])):
+                ends.append(float(sim.t_impact[i]))
+            if rec.get("self_destruct_time_s") is not None:
+                ends.append(float(rec["self_destruct_time_s"]))
+            if ends:
+                return min(ends)
+            if rec.get("pn_done"):
+                return float(sim.t)                # PN done: no further target states are consumed
+            return None
+
     def _view(self) -> None:
         """New views of the record for the readers."""
         with self._lock():
@@ -504,6 +527,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
     from sim.rv_link import RvSource                 # (RV-3: the radar -> RV feed; the truth consumes it ahead)
     rv_src = RvSource(lambda: world.stream.sc) if world is not None else None
     if rv_src is not None:
+        rv_src.set_rv_over(world.rv_over)             # current truth only, under the stream lock
         world.rv_feed = rv_src                        # (audit 5 C1: its horizon caps the record, ensure())
         world.stream.set_target_supply(rv_src.supply, rv_src.lost)   # (RV-4: the lost tracks' self-destructions)
     pending_live = sorted(live, key=lambda ev: float(ev["t_s"])) if world is not None else []

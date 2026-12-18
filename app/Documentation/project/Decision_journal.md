@@ -5027,3 +5027,12 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
 - The 7 keys of [tool.loop] (rate_window_s, track_window_s, beam_keep_s, recent_looks_max, pace_window_s, track_vr_open_sigma_kmps, cal_processing_cost) moved to [tool.display.loop] (outside the values stamp: stored plans stay valid); readers radar/loop/player.py, track.py, live_load.py and the test_physics comment follow; values unchanged.
 - P11: UplinkSource.messages_to (sim/datalink.py) calls states_at once per period instant (was three) and reuses the previous instant's existence mask; same values, not run yet.
 - Kept as they are (no change): perf_log = true, path_stride_regrow = 1.25, the stagger keys and dead radar_model constants, the drift meter, legacy/, alarms_panel, the classic look, the Mission Preparation pause menu.
+
+**18 December 2026 -- second truth / sim audit fixes (user: apply the strategy, MODEL_VERSION 6.71.0)**:
+- Confirmed ORT reassociated with another own-RV link: cms/cms.py rewrites the ("lnk", number) key when the confirmed association changes; radar/loop/track.py compares the complete ort_info, so a link-number change emits an ORT event without a duplicate event when the text is unchanged.
+- UplinkSource keeps the link numbers present at the previous period instant in _alive. Removing a sender from the scenario now emits one deterministic drop, including after a seek/replay; the normal existence drops are unchanged.
+- Scenario validation consumes the declared launch-cell inventory in launch time order and rejects a launch that asks for more rounds than remain. An unknown cell in propagation is guarded explicitly (rv_cell = -1) instead of crashing.
+- RV guidance feed: StreamWorld.rv_over supplies only already-reached ends from the current truth (impact, self-destruction, or PN done), and RvSource.feed_horizon gates only RVs still in flight. The tracker's engaged set is deliberately unchanged; the callback never reads future truth.
+- Self-destruction ends existence: states_at_many masks an RV at and after self_destruct_time_s, including between the last valid record and the first NaN record.
+- Guard for the RvSource target cache: the cached (track number, launch reference) is validated against target_ref on reading, so an in-place target edit cannot leave a stale target.
+- Tests: the targeted tests in tests/test_rv_strategy.py and the selected regressions passed; the full suite was not run.

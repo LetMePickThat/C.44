@@ -113,9 +113,15 @@ class RvSource:
 
     def __init__(self, scenario_getter: Callable) -> None:
         self._sc = scenario_getter                    # () -> the live scenario (ahead of the record on an inject)
-        self._targets: dict = {}                      # own RV id -> its target track number
+        self._targets: dict = {}                      # own RV id -> (target track number, launch reference)
+        self._rv_over = None                          # (kid) -> truth instant the guidance is over, or None
         self.picture = RvPicture()
         self.covered_to = 0.0                         # (audit 5 C1) the radar instant the feed has published up to
+
+    def set_rv_over(self, callback) -> None:
+        """The current-truth callback giving the instant a RV's guidance is over (None while unknown).
+        It is kept across resets, like the target supplier and the lost-track callback."""
+        self._rv_over = callback
 
     def publish(self, t: float) -> None:
         """(audit 5 C1) The radar advanced to t: every message of an instant at or before t is in the picture.
@@ -124,13 +130,13 @@ class RvSource:
             self.covered_to = float(t)
 
     def feed_horizon(self) -> Optional[float]:
-        """(audit 5 C1) The truth instant the stream may compute while a track-sourced RV is in flight:
+        """(audit 5 C1) The truth instant the stream may compute while a track-sourced RV still needs guidance:
         covered_to + LEAD_S (a truth instant t consumes the messages sent by t - LEAD_S, which the picture
         then holds; before it, the stream waits, TRUTH LAG, instead of guiding on a stale message); None when
-        no track-sourced RV is engaged (no gate)."""
+        no such RV is still in flight (no gate)."""
         for _ in range(3):                            # (audit 2 M3: the live scenario is mutated by inject on the
             try:                                      #  radar thread while the truth worker reads: read again)
-                engaged = self.engaged(self.covered_to)
+                engaged = self.in_flight(self.covered_to)
                 break
             except RuntimeError:
                 engaged = None
@@ -150,13 +156,31 @@ class RvSource:
                     yield kid, la, tid
 
     def _target_track(self, kid: str) -> Optional[int]:
-        if kid in self._targets:
-            return self._targets[kid]
-        for k, _la, tid in self._track_launches():
+        cached = self._targets.get(kid)
+        if cached is not None:
+            tid, la = cached
+            src, ref = scn.target_ref(la)
+            if src == "track" and ref == tid:       # a target edited in place invalidates the cached pair
+                return tid
+            self._targets.pop(kid, None)
+        for k, la, tid in self._track_launches():
             if k == kid:
-                self._targets[kid] = tid
+                self._targets[kid] = (tid, la)
                 return tid
         return None
+
+    def in_flight(self, t: float) -> Set[int]:
+        """The track numbers whose RV still needs the feed at the radar's instant t. The launch cutoff is
+        the radar's. rv_over reports only ends already reached in the current truth; None means still in
+        flight. Without the callback, keep the former engaged(t) behaviour."""
+        out: Set[int] = set()
+        for kid, la, tid in self._track_launches():
+            if float(la["t_s"]) > float(t) + 1e-9:
+                continue
+            over = self._rv_over(kid) if self._rv_over is not None else None
+            if over is None:
+                out.add(self.picture.resolve(tid))
+        return out
 
     def engaged(self, t: float) -> Set[int]:
         """The track numbers engaged at the radar's instant t: the targets of the ownship's track-sourced

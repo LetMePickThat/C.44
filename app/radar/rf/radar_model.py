@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.70.0
+# Radar Performance Model - V6.71.0
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -1048,7 +1048,18 @@ from radar.rf import antenna
 from radar.rf import detection
 from infra.params import P
 
-MODEL_VERSION = "6.70.0"
+MODEL_VERSION = "6.71.0"
+
+# Changes V6.70.0 -> V6.71.0 (RV/ORT audit fixes):
+#   (1) a confirmed ORT reassociated with another own-RV link rewrites its ("lnk", number) key, and the tracker emits
+#   an event when the complete ort_info changes, including the link number; no duplicate event when it is unchanged.
+#   (2) UplinkSource keeps the link numbers present at the previous period instant, so removing a sender from the
+#   scenario emits one deterministic drop, including after a seek/replay; normal existence drops are unchanged.
+#   (3) RvSource.feed_horizon gates only RVs whose guidance is still active: the current-truth callback releases the
+#   barrier at pn_done, impact or self-destruction without reading future truth; the tracker's engaged set is unchanged.
+#   (4) states_at_many masks existence at and after an RV's self_destruct_time_s, so a self-destructed RV is not
+#   extrapolated beyond its destruction. The cells inventory validation and the _targets cache guard do not change
+#   valid model outputs and do not require a version bump.
 
 # Changes V6.69.0 -> V6.70.0 (second code audit, user 18 December 2026):
 #   (1) the radar -> RV feed gates the truth (audit 5 C1): RvSource.publish / feed_horizon, the truth stream computes

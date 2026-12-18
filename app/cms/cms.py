@@ -407,6 +407,8 @@ class ProvisionalCMS:
                     self.ort[tid] = ("lnk", int(ln[0]))
                     self.manual.pop(tid, None)           # (O4, O5)
                     self.manual_class.pop(tid, None)
+                elif self.ort[tid][1] != ln[0]:          # (A1) a confirmed ORT follows its new own-RV link
+                    self.ort[tid] = ("lnk", int(ln[0]))
             elif ln is not None and ln[2] and st:         # (A2) associated with another link object
                 self._ort_release(tid, f"associated with LNK {int(ln[0]):02d}, not an own RV")
             elif ln is None and st == "confirmed":        # (A3) no longer matches its own RV's link: provisional

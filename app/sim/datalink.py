@@ -91,6 +91,8 @@ class UplinkSource:
         self._k = int(np.floor(float(t0) / self.period_s + 1e-9))      # the last instant index done
         if not hasattr(self, "_num"):
             self._num: dict = {}                       # (ORT-H) sender id -> link number, kept across seeks
+        self._alive: set = set()                       # link numbers present at the previous period instant
+        self._alive_ready = False                      # no historical drop on the first instant after a reset
 
     def number(self, oid: str) -> int:
         """(ORT-H) A sender's link number: given at its first listing, in the senders' order, never changed (bodies
@@ -110,33 +112,39 @@ class UplinkSource:
         sc, truth = self.world()
         who = senders(sc)
         out: List[dict] = []
-        if not who:
-            self._k = max(self._k, int(np.floor(float(t1) / self.period_s + 1e-9)))
-            return out
         rows = [truth.ids.index(o) for o in who if o in truth.ids]
         link = [self.number(o) for o in who if o in truth.ids]
         attrs = [own_report(sc, o) for o in who if o in truth.ids]
         seed = int(sc["meta"]["seed"])
         last = int(np.floor(float(t1) / self.period_s + 1e-9))
-        before = None                                       # (P11: the previous period instant's `here`, reused, not recomputed)
+        if not who and not self._alive and (self._alive_ready or not self._num):
+            self._k = max(self._k, last)                    # no sender and no drop to emit
+            return out
         for k in range(self._k + 1, last + 1):
             t = k * self.period_s
             try:
-                if before is None:
-                    before = self._exists(truth, rows, t - self.period_s)
                 r, v = geo.states_at(truth, t)              # (one states_at per instant, was three; same values)
+                if not self._alive_ready:
+                    known = [(truth.ids.index(oid), n) for oid, n in self._num.items() if oid in truth.ids]
+                    previous = self._exists(truth, [row for row, _n in known], t - self.period_s)
+                    known_link = [n for _row, n in known]
             except TruthAhead:
                 break                                       # (the record does not reach t yet: the next call)
             here = np.isfinite(r[rows, 0]) if (t >= 0.0 and rows) else np.zeros(len(rows), bool)
+            present = {n for n, ok in zip(link, here) if ok}
+            if not self._alive_ready:                       # all known links, including removed senders
+                self._alive = {n for n, ok in zip(known_link, previous) if ok}
+                self._alive_ready = True
+            events = [{"t_s": float(t), "sender": n, "kind": "drop"}
+                      for n in sorted(self._alive - present)]
             for j, (row, n, at_) in enumerate(zip(rows, link, attrs)):
                 if here[j]:
                     g = np.random.default_rng([seed, SEED_UPLINK, k, n])
                     dr, dv = self.sigma_r_km * g.standard_normal(3), self.sigma_v_kms * g.standard_normal(3)
-                    out.append({"t_s": float(t), "sender": n, "kind": "state", "frame": "inertial",
-                                "r_km": [float(a) for a in r[row] + dr], "v_kms": [float(a) for a in v[row] + dv],
-                                "sigma_r_km": self.sigma_r_km, "sigma_v_kms": self.sigma_v_kms, **at_})
-                elif before[j]:
-                    out.append({"t_s": float(t), "sender": n, "kind": "drop"})
+                    events.append({"t_s": float(t), "sender": n, "kind": "state", "frame": "inertial",
+                                   "r_km": [float(a) for a in r[row] + dr], "v_kms": [float(a) for a in v[row] + dv],
+                                   "sigma_r_km": self.sigma_r_km, "sigma_v_kms": self.sigma_v_kms, **at_})
+            out.extend(sorted(events, key=lambda m: m["sender"]))
+            self._alive = present                           # a removed sender is gone; a reappearing id is present
             self._k = k
-            before = here
         return out

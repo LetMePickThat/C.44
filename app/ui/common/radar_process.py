@@ -313,6 +313,8 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
         player.set_uplink(UplinkSource(lambda: (setup.oracle.sc, setup.oracle.truth)))
         from sim.rv_link import RvSource             # (RV-3: the radar -> RV guidance feed, the truth consuming it)
         rv_src = RvSource(lambda: setup.world.stream.sc if setup.world is not None else None)   # own launch log only
+        if setup.world is not None:
+            rv_src.set_rv_over(setup.world.rv_over)  # current truth only, under the stream lock
         rv_dirty: list = [None]                      # (audit 5 C2) the earliest feed message since the last retake
         _rv_push = rv_src.push
 
