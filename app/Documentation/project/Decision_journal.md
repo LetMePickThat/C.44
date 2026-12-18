@@ -5022,3 +5022,8 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   spacing, fake clicks without GetShiftKey / GetControlKey, test_every_parameter_is_read_by_the_code imports). Found:
   the default background sky makes radar runs differ from one run to the next (to investigate). All cached test cases
   invalidated. On-screen checks by the user pending (scratchpad fix reports list them).
+
+**18 December 2026 -- decisions after the Player audit (user: apply the suggested ones)**:
+- The 7 keys of [tool.loop] (rate_window_s, track_window_s, beam_keep_s, recent_looks_max, pace_window_s, track_vr_open_sigma_kmps, cal_processing_cost) moved to [tool.display.loop] (outside the values stamp: stored plans stay valid); readers radar/loop/player.py, track.py, live_load.py and the test_physics comment follow; values unchanged.
+- P11: UplinkSource.messages_to (sim/datalink.py) calls states_at once per period instant (was three) and reuses the previous instant's existence mask; same values, not run yet.
+- Kept as they are (no change): perf_log = true, path_stride_regrow = 1.25, the stagger keys and dead radar_model constants, the drift meter, legacy/, alarms_panel, the classic look, the Mission Preparation pause menu.

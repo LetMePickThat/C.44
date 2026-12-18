@@ -107,7 +107,7 @@ LINK_VEL_FLOOR_KMS = 1e-3 * float(P.get("tool.loop.link_corr_vel_floor_mps"))
 LINK_CORR_CYCLES = int(P.get("tool.loop.link_corr_cycles"))
 LINK_BREAK_CYCLES = int(P.get("tool.loop.link_break_cycles"))
 SPLIT_WINDOW_S = float(P.get("tool.loop.track_split_window_s"))
-VR_OPEN_SIGMA_KMPS = float(P.get("tool.loop.track_vr_open_sigma_kmps"))   # radial velocity at the opening (F2)
+VR_OPEN_SIGMA_KMPS = float(P.get("tool.display.loop.track_vr_open_sigma_kmps"))   # radial velocity at the opening (F2)
 K_ML_KU = float(rm.angle_k_tx("Ku"))
 
 

@@ -22,7 +22,7 @@ from infra.params import P
 from radar.plan import compute as cp
 
 BANDS = ("S", "Ku")
-CAL_COST = tuple(float(x) for x in P.get("tool.loop.cal_processing_cost"))   # a calibration dwell's (ops, bits,
+CAL_COST = tuple(float(x) for x in P.get("tool.display.loop.cal_processing_cost"))   # a calibration dwell's (ops, bits,
 #                                                                              memory bits): none counted (D)
 
 

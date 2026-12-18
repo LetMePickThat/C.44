@@ -2380,7 +2380,7 @@ def test_every_parameter_is_read_by_the_code():
     import ui.common.maneuver_node  # noqa: F401                           # ... and their manoeuvre node
     import ui.common.live_events_panel  # noqa: F401                       # tool.display.live_draft_lead_s (Player only)
     import ui.common.radar_process  # noqa: F401                           # tool.display.radar_box_period_s / radar_drift_period_s
-    import radar.loop.live_load  # noqa: F401                              # tool.loop.cal_processing_cost (imported lazily)
+    import radar.loop.live_load  # noqa: F401                              # tool.display.loop.cal_processing_cost (imported lazily)
     import ui.common.timeline_window  # noqa: F401                         # step 5.5 B: imported lazily by the Results tab
     import radar.loop.plan  # noqa: F401                                   # 6.4-1: the plan identity of the radar run
     import truth.oracle  # noqa: F401                                  # 6.4-1: the echo oracle

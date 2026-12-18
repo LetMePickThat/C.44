@@ -57,12 +57,12 @@ PACE_ALERT_FRAC = float(P.get("tool.loop.pace_alert_frac"))    # M4: x achieved 
 SPEEDS: Tuple[float, ...] = tuple(float(x) for x in P.get("tool.loop.play_speeds"))   # M13
 PLAYED_RR_WINDOW_S = float(P.get("tool.loop.played_rr_window_s"))   # the revisit played (user, 12 Dec 2026)
 PLAYED_RR_PCT = float(P.get("tool.loop.played_rr_percentile"))     # its "worst": a percentile, not the maximum
-RATE_WINDOW_S = float(P.get("tool.loop.rate_window_s"))     # M7: the per-face rates over the last this of scenario time
-TRACK_WINDOW_S = float(P.get("tool.loop.track_window_s"))   # gap F: track openings / losses per minute over this
+RATE_WINDOW_S = float(P.get("tool.display.loop.rate_window_s"))     # M7: the per-face rates over the last this of scenario time
+TRACK_WINDOW_S = float(P.get("tool.display.loop.track_window_s"))   # gap F: track openings / losses per minute over this
 BEAM_MAX = int(P.get("tool.loop.beam_max_per_frame"))        # M20: beams of one frame at most (0: no cap)
-BEAM_KEEP_S = float(P.get("tool.loop.beam_keep_s"))         # M20: the looks kept this long after their end (scenario time)
-RECENT_LOOKS_MAX = int(P.get("tool.loop.recent_looks_max"))  # M18: the looks of a face whose sky noise is compared
-PACE_WINDOW_S = float(P.get("tool.loop.pace_window_s"))     # x achieved measured over the last this of wall time
+BEAM_KEEP_S = float(P.get("tool.display.loop.beam_keep_s"))         # M20: the looks kept this long after their end (scenario time)
+RECENT_LOOKS_MAX = int(P.get("tool.display.loop.recent_looks_max"))  # M18: the looks of a face whose sky noise is compared
+PACE_WINDOW_S = float(P.get("tool.display.loop.pace_window_s"))     # x achieved measured over the last this of wall time
 _FACE_AX = [tuple(np.array(v, float) for v in opt.face_frame(p)) for p in opt.FACE_PHI]   # (n, e_u, e_v) per face
 
 

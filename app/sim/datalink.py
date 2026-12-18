@@ -118,14 +118,16 @@ class UplinkSource:
         attrs = [own_report(sc, o) for o in who if o in truth.ids]
         seed = int(sc["meta"]["seed"])
         last = int(np.floor(float(t1) / self.period_s + 1e-9))
+        before = None                                       # (P11: the previous period instant's `here`, reused, not recomputed)
         for k in range(self._k + 1, last + 1):
             t = k * self.period_s
             try:
-                here = self._exists(truth, rows, t)
-                before = self._exists(truth, rows, t - self.period_s)
-                r, v = geo.states_at(truth, t)
+                if before is None:
+                    before = self._exists(truth, rows, t - self.period_s)
+                r, v = geo.states_at(truth, t)              # (one states_at per instant, was three; same values)
             except TruthAhead:
                 break                                       # (the record does not reach t yet: the next call)
+            here = np.isfinite(r[rows, 0]) if (t >= 0.0 and rows) else np.zeros(len(rows), bool)
             for j, (row, n, at_) in enumerate(zip(rows, link, attrs)):
                 if here[j]:
                     g = np.random.default_rng([seed, SEED_UPLINK, k, n])
@@ -136,4 +138,5 @@ class UplinkSource:
                 elif before[j]:
                     out.append({"t_s": float(t), "sender": n, "kind": "drop"})
             self._k = k
+            before = here
         return out
