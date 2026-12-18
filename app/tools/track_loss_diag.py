@@ -21,8 +21,10 @@ def read(path):
         f = [x.strip() for x in ln.rstrip("\n").split("|")]
         if len(f) < 9 or f[1] == "-":
             continue
+        f += ["-"] * (12 - len(f))                    # (an older file: no neighbour columns)
+        num = lambda x: float(x) if x not in ("-", "") else None
         rows.append({"t": float(f[0]), "tid": int(f[1]), "ev": f[2], "level": f[3], "mode": f[4], "ident": f[5],
-                     "why": f[6], "job": f[7], "upd": f[8]})
+                     "why": f[6], "job": f[7], "upd": f[8], "nn": f[9], "d_km": num(f[10]), "d_sig": num(f[11])})
     return rows
 
 
@@ -39,6 +41,28 @@ def main(argv):
     print("\nlosses by cause:")
     for k, v in collections.Counter((r["ev"], r["why"] or "-", r["mode"]) for r in ends).most_common():
         print(f"  {v:5d}  {k[0]:8s} {k[1]:28s} mode {k[2]}")
+    cause = collections.Counter()
+    for r in ends:
+        w = r["why"]
+        cause[(r["ev"], "merged" if "merged" in w else (w.split(" (")[0] or "-"), r["mode"])] += 1
+    print("\ncauses (merged into Tn grouped):")
+    for k, v in cause.most_common():
+        print(f"  {v:5d}  {k[0]:8s} {k[1]:34s} mode {k[2]}")
+    print("\nnearest neighbour at the end, in transverse sigmas (median, share under 1 / 3 / 10 sigmas, n with a value):")
+    for lab, sel in (("lost TWS", lambda r: r["ev"] == "lost" and r["mode"] == "tws"),
+                     ("lost Ku", lambda r: r["ev"] == "lost" and r["mode"] == "ku"),
+                     ("dropped merged", lambda r: r["ev"] == "dropped" and "merged" in r["why"]),
+                     ("dropped other", lambda r: r["ev"] == "dropped" and "merged" not in r["why"])):
+        v = sorted(r["d_sig"] for r in rows if sel(r) and r["d_sig"] is not None)
+        if v:
+            q = lambda x: sum(1 for z in v if z < x) / len(v)
+            km = sorted(r["d_km"] for r in rows if sel(r) and r["d_km"] is not None)
+            print(f"  {lab:16s} median {v[len(v) // 2]:8.2f} sigma ({km[len(km) // 2]:.3f} km), "
+                  f"<1: {q(1):.0%}, <3: {q(3):.0%}, <10: {q(10):.0%}, n={len(v)}")
+    ops = [r for r in rows if r["ev"] == "opened" and r["d_sig"] is not None]
+    if ops:
+        v = sorted(r["d_sig"] for r in ops)
+        print(f"  {'opened':16s} median {v[len(v) // 2]:8.2f} sigma, <3: {sum(1 for z in v if z < 3) / len(v):.0%}, n={len(v)}")
     opens = [r for r in rows if r["ev"] in ("opened", "re-acquired")]
     same = new = none = 0
     lost_ident = 0

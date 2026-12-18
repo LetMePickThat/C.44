@@ -493,6 +493,14 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
         info["truth_lists"] = lists_sent
     send("ready", info)
     trk_log = _track_log.new_log(os.path.splitext(path)[0] + ".track_events.txt")   # (user, 18 Dec 2026: None when perf_log is off)
+    if trk_log is not None:                          # (the tracker's own events of every step, with its causes)
+        _take0 = player._take
+
+        def _take_logged(st, _t0=_take0, _lg=trk_log):
+            for e in getattr(st, "track_events", ()):
+                _lg.push(e)
+            _t0(st)
+        player._take = _take_logged
     ev = _Events() if PERF_ON else None       # (tool.display.perf_log off: no row collected nor sent; Timed(None) no-op)
     seq = 0
     t_sent = float(clock.t)                          # the search looks sent up to here
