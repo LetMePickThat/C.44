@@ -73,6 +73,8 @@ import numpy as np
 
 from infra.params import P
 
+from . import track_log as _track_log
+
 BOX_PERIOD_S = float(P.get("tool.display.radar_box_period_s"))     # the rates, latencies, revisit played sent at
 #                                                                     most this often (wall time)
 DRIFT_PERIOD_S = float(P.get("tool.display.radar_drift_period_s"))  # M18: the drift measured about this often (wall)
@@ -490,6 +492,7 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
         lists_sent = _truth_lists(look, look_w)
         info["truth_lists"] = lists_sent
     send("ready", info)
+    trk_log = _track_log.new_log(os.path.splitext(path)[0] + ".track_events.txt")   # (user, 18 Dec 2026: None when perf_log is off)
     ev = _Events() if PERF_ON else None       # (tool.display.perf_log off: no row collected nor sent; Timed(None) no-op)
     seq = 0
     t_sent = float(clock.t)                          # the search looks sent up to here
@@ -611,6 +614,9 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                     raise RuntimeError(f"look-ahead stream: {type(look_w.error).__name__}: {look_w.error}")
             with Timed(ev, "engine.send"):
                 exp = player.drain_export()
+                if trk_log is not None and exp.get("tracks") is not None:   # (the track events of the run, a text file)
+                    trk_log.update(t, exp["tracks"], getattr(getattr(getattr(player, "_eng", None), "cm", None), "tm", None)
+                                   and player._eng.cm.tm.coast)
                 if exp.get("tracks") is not None:    # (RT-PERF P2: the array and the slow fields that changed)
                     exp["tracks"] = trk_enc.encode(exp["tracks"])
                 if exp["plots"] or exp["conf"] or exp["status"] or exp.get("tracks") is not None:
@@ -669,6 +675,8 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
         send("error", f"{type(exc).__name__}: {exc}")  #  error were outside the try: shown, never silent)
     finally:
         drift.stop()
+        if trk_log is not None:
+            trk_log.close()
         if world is not None:
             world.stop()
             look_w.stop()
