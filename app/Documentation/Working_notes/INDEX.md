@@ -10,7 +10,7 @@
 - [Global scenario simulator](global-scenario-simulator.md) — future scenario sim feeds the radar sim object positions in the ship frame; radar never computes where bodies are
 - [Mission params later](mission-params-later.md) — RR targets and standard mission values are set in the operator's mission prep (Pmiss), not while building the tool
 - [Ask before tests](ask-before-tests.md) — ask before ANY test; full battery at most once a day or every 2 days on the user's call; model work first
-- [Next-session reminders](next-session-reminders.md) — 17 Dec: all 16 Dec on-screen checks validated (RTT-4, DW-5c, link chain DL..ORT-H); RTT-5b done; RT-PERF MASS_RAID x10 x4.12, start open; RV-0..RV-5 done (33a55c3), next RV-6; N3 on the user's call; older entries in the file
+- [Next-session reminders](next-session-reminders.md) — 18 Dec: handover after the Player audit (afcdba4, V6.69.0): truth/sim audit part left to the user (audit_5_truth_sim.md), decisions 3 / 4 pending, test_sim_view_offscreen fails (truth side), background sky non-deterministic; then RV-6; N3 on the user's call; older entries in the file
 - [Live architecture](live-architecture.md) — scenario editing as merged 8 Nov 2026 (aa86f67, rollback tag avant-RS-2026-11-08): approximate live preview + real computation on demand; the planned computation front (L4-L7) was dropped, L1-L3 exist (L2-L3 unused by the UI)
 - [VTK rendering checks](vtk-rendering-checks.md) — real window needed for pixel captures; OIT bypasses MSAA on translucent lines
 - [No embedded target](no-embedded-target.md) — fictional ship, never built: no on-board / certification target; perf only for the tool and the sim
