@@ -260,17 +260,16 @@ class StreamWorld:
             i = sim.idx.get(kid)
             if i is None:
                 return None
-            rec = sim.rv_record().get(kid)
-            if rec is None:
-                return None
+            # (the arrays directly: rv_record() builds the record of every RV, and this is asked once per RV)
             ends = []
             if math.isfinite(float(sim.t_impact[i])):
                 ends.append(float(sim.t_impact[i]))
-            if rec.get("self_destruct_time_s") is not None:
-                ends.append(float(rec["self_destruct_time_s"]))
+            sd = float(sim.rv_t_sd[i])
+            if math.isfinite(sd) and sd <= float(sim.t) + 1e-9:     # (as rv_record: only an end already reached)
+                ends.append(sd)
             if ends:
                 return min(ends)
-            if rec.get("pn_done"):
+            if bool(sim.pn_done[i]):
                 return float(sim.t)                # PN done: no further target states are consumed
             return None
 

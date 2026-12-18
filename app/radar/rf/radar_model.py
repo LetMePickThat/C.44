@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.71.0
+# Radar Performance Model - V6.71.1
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -1048,7 +1048,16 @@ from radar.rf import antenna
 from radar.rf import detection
 from infra.params import P
 
-MODEL_VERSION = "6.71.0"
+MODEL_VERSION = "6.71.1"
+
+# Changes V6.71.0 -> V6.71.1 (follow-up of the V6.71.0 audit fixes):
+#   (1) StreamWorld.rv_over reads the LiveSim arrays (t_impact, rv_t_sd, pn_done) of the one RV asked, instead of
+#   building rv_record() of every RV at each call (feed_horizon asks once per launched RV: quadratic on a salve);
+#   same values. feed_horizon / in_flight count per RV, so a RV that ends releases the barrier only when no other RV
+#   (even on the same track) is still in flight.
+#   (2) LiveSim._launch_place: a launch whose cell is unknown (block not +/-1, cell outside the block) is now treated
+#   as "no launch" (False, rv_block 0, rv_cell -1) instead of failing; a valid launch is unchanged. This is the only
+#   behaviour change of the version, limited to a case that was an error.
 
 # Changes V6.70.0 -> V6.71.0 (RV/ORT audit fixes):
 #   (1) a confirmed ORT reassociated with another own-RV link rewrites its ("lnk", number) key, and the tracker emits

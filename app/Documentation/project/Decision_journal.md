@@ -5036,3 +5036,10 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
 - Self-destruction ends existence: states_at_many masks an RV at and after self_destruct_time_s, including between the last valid record and the first NaN record.
 - Guard for the RvSource target cache: the cached (track number, launch reference) is validated against target_ref on reading, so an in-place target edit cannot leave a stale target.
 - Tests: the targeted tests in tests/test_rv_strategy.py and the selected regressions passed; the full suite was not run.
+
+**18 December 2026 -- follow-up of the second audit fixes (user: resolve the four reserves, MODEL_VERSION 6.71.1)**:
+- StreamWorld.rv_over reads t_impact, rv_t_sd and pn_done of the one RV asked instead of building rv_record() of every RV (feed_horizon asks once per launched RV: quadratic on a salve); same values, a self-destruct counts only once reached.
+- The feed horizon counts per RV (in_flight), so one RV ending releases the barrier only when no other RV, even on the same track, is still in flight; tests added for two RVs, two RVs on one track, a RV not yet launched, an unknown end.
+- LiveSim._launch_place: an unknown cell (block not +/-1, cell outside the block) is treated as no launch, as a cancelled one; the only behaviour change of the version, limited to a case that was an error, hence the bump.
+- tests/test_track.py _bare_tm builds the TrackManager with its constructor: the former hand-set attributes lacked rv_link / rv_engaged / _rv_hist (RV-4), so any end of track through it would fail; kept.
+- Tests: tests/test_rv_strategy.py (12) and test_track.py::test_duplicate_tracks_merge_keep_older, ::test_parallel_objects_not_merged passed (14, 0.2 min); the full suite was not run.

@@ -144,20 +144,75 @@ def test_rv_feed_horizon_releases_when_guidance_over():
 
 def test_stream_world_rv_over_reads_only_current_state():
     from sim.radar_run import StreamWorld
-    sim = SimpleNamespace(idx={"ship/RV#0": 0}, t_impact=np.array([np.nan]), t=12.0)
-    sim.rv_record = lambda: {"ship/RV#0": {"self_destruct_time_s": None, "pn_done": False}}
+    sim = SimpleNamespace(idx={"ship/RV#0": 0}, t_impact=np.array([np.nan]), rv_t_sd=np.array([np.nan]),
+                          pn_done=np.array([False]), t=12.0)
+    sim.rv_record = lambda: (_ for _ in ()).throw(AssertionError("rv_over must not build the whole record"))
     world = StreamWorld.__new__(StreamWorld)
     world.stream = SimpleNamespace(sim=sim)
     world.worker = None
     world._nolock = contextlib.nullcontext()
     assert world.rv_over("ship/RV#0") is None
-    sim.rv_record = lambda: {"ship/RV#0": {"self_destruct_time_s": None, "pn_done": True}}
+    assert world.rv_over("ship/RV#9") is None                 # (an unknown id: still in flight)
+    sim.pn_done = np.array([True])
     assert world.rv_over("ship/RV#0") == 12.0
     sim.t_impact = np.array([10.0])
     assert world.rv_over("ship/RV#0") == 10.0
-    sim.t_impact = np.array([np.nan])
-    sim.rv_record = lambda: {"ship/RV#0": {"self_destruct_time_s": 11.0, "pn_done": False}}
+    sim.t_impact, sim.pn_done = np.array([np.nan]), np.array([False])
+    sim.rv_t_sd = np.array([11.0])
     assert world.rv_over("ship/RV#0") == 11.0
+    sim.rv_t_sd = np.array([13.0])                            # (a self-destruct later than the truth's instant: not reached)
+    assert world.rv_over("ship/RV#0") is None
+
+
+def _two_rv_source(targets):
+    from sim.rv_link import RvSource
+    las = [{"t_s": 5.0 + k, "n": 1, "target": {"source": "track", "id": tid}} for k, tid in enumerate(targets)]
+    return RvSource(lambda: {"ship": {"launches": las}})
+
+
+def test_rv_feed_horizon_holds_while_one_of_two_rvs_flies():
+    from sim.rv_link import LEAD_S
+    src = _two_rv_source([7, 9])
+    src.publish(20.0)
+    over = {"ship/RV#0": None, "ship/RV#1": None}
+    src.set_rv_over(lambda kid: over[kid])
+    assert src.feed_horizon() == 20.0 + LEAD_S
+    over["ship/RV#0"] = 25.0                                   # the first is over, the second still flies
+    assert src.feed_horizon() == 20.0 + LEAD_S
+    assert src.in_flight(20.0) == {9}
+    over["ship/RV#1"] = 26.0
+    assert src.feed_horizon() is None
+    assert src.engaged(20.0) == {7, 9}                         # the tracker's set is unchanged
+
+
+def test_rv_feed_horizon_two_rvs_on_one_track_counted_per_rv():
+    from sim.rv_link import LEAD_S
+    src = _two_rv_source([7, 7])
+    src.publish(20.0)
+    over = {"ship/RV#0": 25.0, "ship/RV#1": None}
+    src.set_rv_over(lambda kid: over[kid])
+    assert src.feed_horizon() == 20.0 + LEAD_S                 # one RV on the track 7 still needs the feed
+    over["ship/RV#1"] = 27.0
+    assert src.feed_horizon() is None
+
+
+def test_rv_feed_horizon_not_yet_launched_rv_does_not_hold():
+    from sim.rv_link import LEAD_S
+    src = _two_rv_source([7, 9])                               # launches at 5 s and 6 s
+    src.publish(5.5)
+    over = {"ship/RV#0": 5.4, "ship/RV#1": None}
+    src.set_rv_over(lambda kid: over[kid])
+    assert src.feed_horizon() is None                          # the second is not launched at the radar's 5.5 s
+    src.publish(6.0)
+    assert src.feed_horizon() == 6.0 + LEAD_S
+
+
+def test_rv_feed_horizon_unknown_end_keeps_the_gate():
+    from sim.rv_link import LEAD_S
+    src = _two_rv_source([7])
+    src.publish(20.0)
+    src.set_rv_over(lambda kid: None)
+    assert src.feed_horizon() == 20.0 + LEAD_S
 
 
 def _rv_scenario():
