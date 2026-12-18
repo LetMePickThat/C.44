@@ -337,6 +337,8 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
             # (RV-3: the truth ahead feeds its RVs on the feed; RV-4: the self-destructions; set before its worker runs)
             world.stream.set_target_supply(rv_src.supply, rv_src.lost)
             world.start_worker()
+            world.worker.cap_fn = rv_src.feed_horizon    # (audit 5 C1: the truth computes up to the feed's
+                                                         #  horizon while a track-sourced RV is in flight)
             from truth import shared as tsh          # RTT-4: the display's look-ahead record, shared
             from truth.stream import StreamWorker, TruthStream
             send("progress", "real-time truth: the display's look-ahead record", -1.0)
@@ -537,13 +539,19 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                     if setup.model == "realtime":    # (RT-6: the rate cap counts with the speed asked)
                         replanner.speed = float(clock.speed)
                 if "seek" in cmd:
-                    if world is not None:            # (RTT-3: back: the stream's checkpoint; on: computed up to it)
-                        world.seek(min(cmd["seek"], world.duration))
-                        look_w.seek(min(cmd["seek"], world.duration))
+                    if world is not None:
+                        # (audit 5 C1: the feed's picture reset FIRST (player.restart), the streams recomputed
+                        #  after with the fresh picture: otherwise the workers refill [t0, t0 + lead] with the
+                        #  stale pre-seek messages before the reset lands, and that stretch is never recomputed)
+                        rv_src.reset(max(0.0, float(cmd["seek"])))     # (audit 2 M5: the feed first, then the truth
+                        world.seek(min(cmd["seek"], world.duration))   #  streams, then the engine, whose restart
+                        look_w.seek(min(cmd["seek"], world.duration))  #  reads the views at t0: a seek forward
+                        clock.seek(cmd["seek"])                        #  never reads the views of before)
                         ship_events()                # (C2: the live events after the instant dropped)
+                    else:
+                        clock.seek(cmd["seek"])
                     rv_dirty[0] = None               # (the feed restarts with the radar: RvSource.reset)
                     trk_enc.reset()                  # (P2: the display's copy starts again, RadarLayer.seek)
-                    clock.seek(cmd["seek"])          # (RT-6: the player's planner reset and checked there)
                     if replanner is not None and setup.model != "realtime":
                         replanner.reset()            # (P6: the plan in progress dropped, t_nav's until the next)
                     t_sent = float(clock.t)
@@ -657,6 +665,8 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                     ev.add("engine.sleep", time.perf_counter() - w, 0.0)
             else:
                 time.sleep(0.02)
+    except Exception as exc:                         # (audit 2 N2: the sending part and the look-ahead worker's
+        send("error", f"{type(exc).__name__}: {exc}")  #  error were outside the try: shown, never silent)
     finally:
         drift.stop()
         if world is not None:

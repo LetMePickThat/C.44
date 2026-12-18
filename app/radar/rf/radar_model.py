@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.69.0
+# Radar Performance Model - V6.70.0
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -976,7 +976,8 @@
 #   - Polarisation loss 0.5 dB [?]: single TX polarisation, dual-polarised digital RX recombined (per-TRM ADC);
 #     covers axial-ratio / cross-pol degradation with scan. POL_RX_DUAL=False gives 3.0 dB (single-pol RX on a
 #     depolarising target).
-#   - Energy-buffer droop: per-TRM buffer E_BUF_TRM_J = 5 J [?]. Pulse electrical energy = P_pk/PAE x tau,
+#   - Energy-buffer droop: per-TRM buffer E_BUF_TRM_J (band.*.e_buf_trm_j: 25 J in S, 1.2 J in Ku in V6.70.0; the x figures below
+#     date from the first value, 5 J [?]). Pulse electrical energy = P_pk/PAE x tau,
 #     taken from the buffer (recharge during the pulse neglected: conservative), P_RF proportional to stored
 #     energy. x = E_pulse/E_buf; mean power droop x/2 -> loss = -10 log10(1 - x/2). WF-LRS: x = 0.107, 0.24 dB.
 #     solve() refuses x > 0.5 (buffer undersized for the pulse). Inter-pulse recharge checked by the
@@ -1047,7 +1048,24 @@ from radar.rf import antenna
 from radar.rf import detection
 from infra.params import P
 
-MODEL_VERSION = "6.69.0"
+MODEL_VERSION = "6.70.0"
+
+# Changes V6.69.0 -> V6.70.0 (second code audit, user 18 December 2026):
+#   (1) the radar -> RV feed gates the truth (audit 5 C1): RvSource.publish / feed_horizon, the truth stream computes
+#   at most up to covered_to + sim.stream.lead_s while a track-sourced RV is in flight, so a truth instant never
+#   consumes a feed message the radar has not published yet; the guidance of track-sourced RVs no longer depends on
+#   the race between the truth worker and the engine (Player = headless = rerun). The RV flights of such scenarios
+#   differ from V6.69.0. sim.stream.lead_s must exceed lead_min_s + log_step_s (checked at import, rv_link.py).
+#   (2) the RV target supplier is memoised over one truth step (audit 5 P8) and UplinkSource.messages_to reuses the
+#   existence mask of the previous period instant (audit 5 P11): bit-equal.
+#   (3) the checkpoints of the exact calculation are valid for the parameters' values stamp, not the cost table's
+#   fingerprint (which skipped tool.mission_defaults, redundancy, confirmation, frames, montecarlo, sim): a resume after
+#   an edit of those no longer reuses stale parts; tool.display.viz_freq_ghz (default frequency of the face estimates)
+#   is now part of both stamps; the ship structure fingerprint covers the materials' emissivity and t_phys_k; the
+#   relief cache key covers face_elec_mw and keeps a failed relief only after a second failure.
+#   (4) set_rv_source resets the feed at the engine's instant (before: 0); the seek order of the engine process is
+#   feed, truth streams, engine. The rest (error reporting of the engine process, detached worker threads, narrower
+#   exception handling of the volume masks) leaves the results unchanged.
 
 # Changes V6.68.2 -> V6.69.0 (Player audit fixes, user 17 December 2026):
 #   (1) the real-time model's "ship" trigger (tool.display.rt.trigger_ship_events) also fires at the live ownship

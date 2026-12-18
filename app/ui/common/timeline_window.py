@@ -275,7 +275,8 @@ class TimelineWindow(QDialog):
         b_all.clicked.connect(self._whole)
         h.addWidget(b_all)
         v.addLayout(h)
-        self._worker = ReplayWorker(mission, result, self)
+        from ui.common.widgets import detach
+        self._worker = detach(ReplayWorker(mission, result, self))   # (audit 2 N1)
         self._worker.done.connect(self._show)
         self._worker.failed.connect(self.lbl.setText)
         self._worker.start()

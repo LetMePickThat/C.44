@@ -28,7 +28,7 @@ Task 1 of RTT-1: in the caller's thread, no worker yet (task 3), no shared memor
 """
 from __future__ import annotations
 
-from typing import Optional
+from typing import Callable, Optional
 
 from truth.propagate import LiveSim, Truth
 
@@ -53,7 +53,7 @@ class TruthStream:
         self.shared = None                               # truth.shared.SharedRecord, when the record is shared (task 7)
 
     def set_target_supply(self, supply, lost=None) -> None:
-        """(RV-3) The supplier of the launched RVs' target states (World.set_target_supply), kept and re-set on
+        """(RV-3) The supplier of the launched RVs' target states (LiveSim.set_target_supply), kept and re-set on
         the new world of every rebuild (a seek back, a live event taken up). lost (RV-4): the self-destruct
         callback, kept the same way."""
         self.target_supply = supply
@@ -387,6 +387,11 @@ class StreamWorker:
         self._paused = False
         self.t_play = 0.0
         self.error: Optional[BaseException] = None
+        self.cap_fn: Optional[Callable[[], Optional[float]]] = None
+                                                         # (audit 5 C1, RV feed) the stream computes up to this
+                                                         # truth instant at most while it answers a value; None
+                                                         # from it: no gate (the owner sets it, e.g. the RV
+                                                         # feed's horizon while a track-sourced RV is in flight)
         self._thread = threading.Thread(target=self._run, name="truth-stream", daemon=True)
 
     # ------------------------------------------------------------------ control
@@ -435,7 +440,12 @@ class StreamWorker:
     # ------------------------------------------------------------------ state
     @property
     def target(self) -> float:
-        return min(self.t_play + self.lead_s, self.stream.duration)
+        target = min(self.t_play + self.lead_s, self.stream.duration)
+        if self.cap_fn is not None:                      # (audit 5 C1: the feed's horizon while it gates)
+            cap = self.cap_fn()
+            if cap is not None:
+                target = min(target, cap)
+        return target
 
     @property
     def lead(self) -> float:

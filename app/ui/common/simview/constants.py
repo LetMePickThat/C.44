@@ -28,7 +28,7 @@ MAX_VIEW_MARGIN = float(P.get("tool.display.sim_max_view_margin"))   # farthest 
 FARTHEST_APHELION_KM = max(el[0] * (1.0 + el[1]) for el, _r in eph.PLANET_ELEMENTS.values()) * eph.AU_KM
 MIN_CAMERA_KM = 1e-3 * float(P.get("tool.display.sim_min_camera_m"))   # nearest zoom in, to any focal point (user)
 TURN_DEG_PX = v3.TURN_DEG_PX                      # mouse rotation (shared: ui/common/view3d.py)
-SPEEDS = (1, 10, 100, 1000, 10000, 100000)     # x10 000 and x100 000: the Moon on its orbit (user)
+SPEEDS = tuple(int(x) for x in P.get("tool.display.editor_play_speeds"))   # the Scenario Editor's playback speeds (audit 2 N16)
 RADAR_SPEEDS = tuple(int(x) if float(x).is_integer() else float(x)
                      for x in P.get("tool.loop.play_speeds"))   # RMPv2 R5-min M13: with the radar layer on
 VOL_REBUILD_DEG = 0.5                             # V5: a volume is turned in place, rebuilt past this turn of its frame

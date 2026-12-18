@@ -159,12 +159,18 @@ _FINGERPRINT_SKIP = ("meta.", "ownship.", "datalink.", "tool.cli.", "tool.displa
 _STAMP_SKIP = ("meta.", "ownship.", "datalink.", "tool.cli.", "tool.display.")   # (datalink: the play's link, no cache depends on it)
 
 
+# (audit 2 M2) display-section keys that a computation reads all the same (the default frequency of the face
+# estimates, radar/rf/geometry.VIZ_FREQ_GHZ): in the stamp although tool.display.* is skipped
+_STAMP_KEEP = ("tool.display.viz_freq_ghz",)
+
+
 def values_stamp(params: Optional["Params"] = None) -> str:
     """Hash of the parameter VALUES the computations use (comments, source / date / status texts and the display, CLI
     and meta sections left out): the stamp of the caches (cost profiles, recalibrations, time profiles, flight plans)."""
     import hashlib
     import json
-    vals = {p.path: p.value for p in (params if params is not None else P) if not p.path.startswith(_STAMP_SKIP)}
+    vals = {p.path: p.value for p in (params if params is not None else P)
+            if p.path in _STAMP_KEEP or not p.path.startswith(_STAMP_SKIP)}
     return hashlib.sha256(json.dumps(vals, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:16]
 
 
@@ -173,7 +179,8 @@ def fingerprint(params: "Params") -> str:
     file stores it when built; a different fingerprint means the parameter file changed since: rebuild it."""
     import hashlib
     import json
-    vals = {p.path: p.value for p in params if not p.path.startswith(_FINGERPRINT_SKIP)}
+    vals = {p.path: p.value for p in params
+            if p.path in _STAMP_KEEP or not p.path.startswith(_FINGERPRINT_SKIP)}
     return hashlib.sha256(json.dumps(vals, sort_keys=True).encode("utf-8")).hexdigest()[:16]
 
 

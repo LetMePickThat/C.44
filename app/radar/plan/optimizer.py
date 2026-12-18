@@ -1353,7 +1353,7 @@ def parts_at(w, f, theta, tgt, rx_sll: Optional[float] = None, v_span: Optional[
 
 GOPT_MAX_ITER = int(P.get("tool.global_opt.max_iterations"))
 CONFIRM_REPLANS = int(P.get("tool.global_opt.confirm_replans"))     # pass R3c: exact re-plannings at rho x R
-CONFIRM_TOL = 0.005                                                 # pass R3c: level within this of 1 (margin.TOL)
+CONFIRM_TOL = float(P.get("tool.display.utilisation_tol"))                                                 # pass R3c: level within this of 1 (margin.TOL)
 if CONFIRM_REPLANS < 0:
     raise ValueError(f"{P.path}: tool.global_opt.confirm_replans must be >= 0")
 GOPT_ALTERNATIVES = int(P.get("tool.global_opt.alternatives"))

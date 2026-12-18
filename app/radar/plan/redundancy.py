@@ -546,16 +546,24 @@ def _relief_task(sectors_ship, res_deg, eps_min, eps_max, sky, g, served):
     return relief_package(sectors_ship, grid, eps_min, eps_max, sky, g, served)
 
 
+_R_FAILED: set = set()    # (audit 2 M5) the keys whose relief failed once
+
+
 def _relief_done(k: str, fut) -> None:
     global _R_GEN
     from radar.estimate import background
     background.RELIEF.done(k)
+    failed = False
     try:
         res = fut.result()
     except Exception:  # noqa: BLE001 -- a failed relief: none (the volumes budgeted in full)
         res = {"relief": {}, "cover": {}, "findings": {}, "notes": {}}
+        failed = True
     with _R_LOCK:
         _R_JOBS.pop(k, None)
+        if failed and k not in _R_FAILED:      # (audit 2 M5: a first failure may be transient: not kept, the next
+            _R_FAILED.add(k)                   #  request computes it again; a second one is kept as before)
+            return
         if len(_R_CACHE) > 64:
             _R_CACHE.clear()
         _R_CACHE[k] = res
@@ -569,7 +577,8 @@ def relief_cached(sectors_ship: List[dict], grid, eps_min: float, eps_max: float
     computed in a background process (None meanwhile) unless wait."""
     global _R_POOL
     served = round_served(served)
-    gk = {x: (g or {}).get(x) for x in ("spectrum_exclusions_ghz",)}
+    gk = {x: (g or {}).get(x) for x in ("spectrum_exclusions_ghz", "face_elec_mw")}   # (audit 2 M4: the electrical
+    #                                                                       cap check_ship reads is part of the key)
     res_deg = float(getattr(grid, "res_deg", 1.0))
     k = json.dumps([[{x: v for x, v in s.items() if x != "_relief"} for s in sectors_ship], eps_min, eps_max, sky,
                     gk, served, res_deg], sort_keys=True, default=str)

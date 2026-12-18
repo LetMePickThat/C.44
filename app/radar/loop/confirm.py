@@ -41,6 +41,8 @@ from radar.plan import scheduler as sch
 from radar.track import tracking as trk
 from infra.params import P
 
+RANGE_CELL_KM_MHZ = float(P.get("tool.display.range_cell_km_mhz"))   # (audit 2 L4: a rounded c / 2 in km x MHz)
+
 from .interface import C_KMPS, Look
 from .outcome import AMB_ON
 from .schedule import plan_ref
@@ -275,7 +277,7 @@ class ConfirmManager:
             return None
         d_in = self.rot(look.t_s) @ d_meas
         wf = self.plans[sid]["wf"][i_bin]
-        cell = 0.15 / max(float(getattr(wf, "sig_bw_mhz", 1.0)), 1e-6)
+        cell = RANGE_CELL_KM_MHZ / max(float(getattr(wf, "sig_bw_mhz", 1.0)), 1e-6)
         job = Job(-1, sid, int(look.face), int(i_bin), float(t_dec), d_in, float(det.range_km),
                   float(det.range_rate_mps), float(look.t_s), snr, sig, cell, hp, float(search_dur_s), det)
         job.rcs_db = self._rcs_s(look, det, i_bin)          # (a false alarm too: the radar cannot tell)

@@ -152,8 +152,8 @@ def in_volume(r_km, sec: dict) -> bool:
                                eps=np.array([math.degrees(math.asin(max(-1.0, min(1.0, float(d[2])))))]))
     try:
         return bool(mo.Sphere._mask(ns, sec)[0])
-    except Exception:
-        return False
+    except (KeyError, ValueError, TypeError, IndexError):   # (audit 2 L8: a malformed volume only;
+        return False                                              #  any other error is a bug, not a silent Ku)
 
 
 def tws(t: dict, origin: dict, level: int) -> bool:

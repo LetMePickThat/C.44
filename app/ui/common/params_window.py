@@ -8,6 +8,7 @@ The values are read once per process: the tool applies them when started again (
 """
 from __future__ import annotations
 
+import os
 from datetime import date
 from typing import Any, Dict, Optional
 
@@ -203,8 +204,10 @@ class ParamsWindow(QDialog):
             QMessageBox.critical(self, "Parameters", f"Not saved: {exc}")
             return False
         try:
-            with open(self.path, "w", encoding="utf-8", newline="") as fh:
+            tmp = self.path + ".tmp"                   # (audit 2 N15: written aside, then swapped in: a failed write
+            with open(tmp, "w", encoding="utf-8", newline="") as fh:   #  never leaves a half-written parameter file)
                 fh.write(text)
+            os.replace(tmp, self.path)
         except OSError as exc:
             QMessageBox.critical(self, "Parameters", f"Not saved: {exc}")
             return False

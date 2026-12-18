@@ -217,7 +217,7 @@ class RadarPlayer:
             if getattr(self, "_ul_src", None) is not None:
                 self._ul_src.reset(t0 - 1e-6)
             if getattr(self, "_rv_src", None) is not None:   # (RV-3: the play restarts, the feed held is stale)
-                self._rv_src.reset()
+                self._rv_src.reset(t0)                   # (audit 5 C1: it covers the new start instant)
             # the revisit played (user, 12 December 2026): per scan position its last search look, the intervals
             # (t, sector index array, interval array) of each step, the plan's sector ids
             self._rev: Deque[tuple] = deque()
@@ -516,6 +516,8 @@ class RadarPlayer:
         self._link.push(getattr(st, "datalink", ()))     # (data link D2)
         if getattr(self, "_rv_src", None) is not None:   # (RV-3: the radar -> RV feed, consumed by the truth ahead)
             self._rv_src.push(getattr(st, "rv_link", ()))
+            self._rv_src.publish(float(st.t1_s))         # (audit 5 C1: the feed covers this instant, the truth
+                                                         #  computes up to it + LEAD_S at most while it gates)
         if getattr(self, "_ul_src", None) is not None:   # (uplink U2: the friendly objects' own positions)
             ul = self._ul_src.messages_to(float(st.t1_s))
             if self._dl_down:                        # (DATALINK DWN off: sent, never received)
@@ -757,7 +759,7 @@ class RadarPlayer:
         with self._lock:
             self._rv_src = source
             if source is not None:
-                source.reset()
+                source.reset(float(self._eng.t))   # (audit 2 L3: the feed covers the engine's instant, not 0)
 
     def prime_rv_feed(self, tids) -> None:
         """(RV-3) Push the buffered states of tracks about to be engaged by a live launch injected into the

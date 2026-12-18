@@ -50,7 +50,7 @@ TOL_HPBW = float(P.get(_R + "tolerance_hpbw"))
 OPS_PER_POINTING = float(P.get(_R + "ops_per_pointing"))
 TX_LOSS_DB_PER_HPBW2 = 10.0 * math.log10(math.e) * 4.0 * math.log(2.0)      # 12.04 dB at 1 HPBW, Gaussian lobe
 LEVER_M = abs(float(P.get("ship.model_array_station_z_m")) - float(P.get("ship.model_cg_z_m")))   # apertures - CG
-C_MPS = 299792458.0
+from radar.rf.radar_model import C_MPS      # (audit 2 L5: one speed of light, the model's, same value)
 
 
 def age_s() -> float:

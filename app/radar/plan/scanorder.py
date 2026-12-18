@@ -18,8 +18,8 @@ validated by the user on 25 October 2026).
   - Outputs: pointings, frame duration, uniformity of the coverage at 10 / 25 / 50 % of the frame (share of the coarse
     5 x 5 cells of the volume already visited, against the ideal), pointing changes per second and mean step between
     two pointings (inputs of step 4.4).
-The RADARv5 scan visualizer (PSCLB) was read for ideas only: its prefix-uniform principle is kept, not its grid nor
-its locality bias.
+The prefix-uniform principle (any prefix of the order covers the volume evenly) is the one kept; no grid and no
+locality bias.
 """
 from __future__ import annotations
 

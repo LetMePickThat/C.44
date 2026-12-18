@@ -5,7 +5,7 @@ RV LINK -- the radar -> RV guidance feed, the world's side (RV-0.1/RV-3, user 17
 Documentation/truth/Realtime_truth_specification.md section 6.1): the radar engine publishes the state of every
 engaged track (a target of one of the ownship's RVs in flight) at each multiple of datalink.rv_period_s
 (radar/loop/track.py TrackManager._publish_rv_due, at the CMS cycle); the truth propagation consumes the messages
-through the target-state supplier of RV-2 (truth/propagate.World.set_target_supply).
+through the target-state supplier of RV-2 (truth/propagate.LiveSim.set_target_supply).
 
   RvPicture   the feed messages held for the truth: push(messages) as the radar emits them (the sim, per engine
               stretch); state(tid, t): the latest state of the track sent by t - LEAD_S (the truth runs LEAD_S
@@ -23,7 +23,11 @@ through the target-state supplier of RV-2 (truth/propagate.World.set_target_supp
               targets of its track-sourced launches, a merge resolved to the kept number): the ownship never reads
               the truth record for its fire control. supply(kid, t): the RV-2 supplier; lost(kid): the kid RV's
               self-destruct truth instant (None when not armed). The supplier the truth's world is given
-              (set on TruthStream.set_target_supply).
+              (set on TruthStream.set_target_supply). covered_to (audit 5 C1, 18 December 2026): the radar instant
+              the feed has published up to (the caller advances it, publish(t), after each engine stretch's push);
+              feed_horizon(): the truth instant the stream may compute, covered_to + LEAD_S, or None when no
+              track-sourced RV is in flight (no gate: the truth keeps its full lead while the feed publishes
+              nothing it needs).
 """
 from __future__ import annotations
 
@@ -36,6 +40,10 @@ from infra.params import P
 from truth import scenario as scn
 
 LEAD_S = float(P.get("sim.stream.lead_s"))            # the truth's lead over the radar (sim.stream.lead_s)
+if LEAD_S <= float(P.get("sim.stream.lead_min_s")) + float(P.get("sim.log_step_s")):
+    # (audit 2 M4) the feed gate lets the truth run to covered_to + LEAD_S while the engine's readable limit is
+    # the record less lead_min_s: with a smaller lead the played clock would wait for ever (TRUTH LAG).
+    raise ValueError("sim.stream.lead_s must exceed sim.stream.lead_min_s + sim.log_step_s (the RV feed gate)")
 LOST_SELFDESTRUCT_S = float(P.get("rv.lost_selfdestruct_s"))   # (RV-0.3/RV-4) a lost track's RV self-destructs
                                                       # this long after the drop (radar time), truth instant + LEAD_S
 
@@ -107,6 +115,30 @@ class RvSource:
         self._sc = scenario_getter                    # () -> the live scenario (ahead of the record on an inject)
         self._targets: dict = {}                      # own RV id -> its target track number
         self.picture = RvPicture()
+        self.covered_to = 0.0                         # (audit 5 C1) the radar instant the feed has published up to
+
+    def publish(self, t: float) -> None:
+        """(audit 5 C1) The radar advanced to t: every message of an instant at or before t is in the picture.
+        Called by the owner after each engine stretch's push, under its lock (monotone)."""
+        if float(t) > self.covered_to:
+            self.covered_to = float(t)
+
+    def feed_horizon(self) -> Optional[float]:
+        """(audit 5 C1) The truth instant the stream may compute while a track-sourced RV is in flight:
+        covered_to + LEAD_S (a truth instant t consumes the messages sent by t - LEAD_S, which the picture
+        then holds; before it, the stream waits, TRUTH LAG, instead of guiding on a stale message); None when
+        no track-sourced RV is engaged (no gate)."""
+        for _ in range(3):                            # (audit 2 M3: the live scenario is mutated by inject on the
+            try:                                      #  radar thread while the truth worker reads: read again)
+                engaged = self.engaged(self.covered_to)
+                break
+            except RuntimeError:
+                engaged = None
+        if engaged is None:
+            return self.covered_to + LEAD_S           # (still changing: hold the gate, the next read settles)
+        if not engaged:
+            return None
+        return self.covered_to + LEAD_S
 
     def _track_launches(self):
         if self._sc is None:
@@ -136,7 +168,7 @@ class RvSource:
         return out
 
     def supply(self, kid: str, t: float):
-        """The supplier given to the truth's world (World.set_target_supply): the state of the kid's target
+        """The supplier given to the truth's world (LiveSim.set_target_supply): the state of the kid's target
         track at the truth's instant t, None while the feed has sent nothing for it (the RV is held)."""
         tid = self._target_track(kid)
         return self.picture.state(tid, t) if tid is not None else None
@@ -150,7 +182,9 @@ class RvSource:
     def push(self, messages) -> None:
         self.picture.push(messages)
 
-    def reset(self) -> None:
-        """A seek back (M8): the radar restarts with no track, the picture empties."""
+    def reset(self, t0_s: float = 0.0) -> None:
+        """A seek back (M8): the radar restarts with no track, the picture empties; the feed is held to cover
+        the new start instant (a seek forward: nothing new to publish before the engine reaches it again)."""
         self.picture.reset()
         self._targets.clear()
+        self.covered_to = float(t0_s)

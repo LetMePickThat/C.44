@@ -2143,8 +2143,9 @@ class PrepTab(QWidget):
         sig = self._red_sig()
         self._redundancy_requested = sig
         token = (sig, [id(s) for s in self.mission["sectors"]])
-        self._red_worker = RedundancyWorker(copy.deepcopy(self.mission), self.grid, token, self,
-                                            served=dict(getattr(self, "_served", {}) or {}))
+        from ui.common.widgets import detach
+        self._red_worker = detach(RedundancyWorker(copy.deepcopy(self.mission), self.grid, token, self,
+                                                   served=dict(getattr(self, "_served", {}) or {})))   # (audit 2 N1)
         self._red_worker.finished_ok.connect(self._on_redundancy_done)
         self._red_worker.failed.connect(self._on_redundancy_failed)
         self._red_worker.start()

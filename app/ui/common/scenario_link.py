@@ -174,11 +174,17 @@ def compute(parent: QWidget, path: str) -> bool:
 
     proc.readyReadStandardOutput.connect(_read)
     proc.finished.connect(lambda *_a: loop.quit())
-    dlg.canceled.connect(proc.kill)
+    failed: List[bool] = []
+    proc.errorOccurred.connect(lambda err: (failed.append(True), loop.quit()) if err == QProcess.FailedToStart
+                               else None)                                  # (audit 2 N4:
+    dlg.canceled.connect(proc.kill)                                       #  no `finished` when it never started)
     proc.start()
-    loop.exec_()
+    if not failed:                                 # (started, or the failure still to come: the loop quits on it)
+        loop.exec_()
     cancelled = dlg.wasCanceled()                  # (before close: closing the dialog counts as a cancel)
     dlg.close()
+    if failed:
+        raise LinkError(f"the run could not be started ({sys.executable})")
     ok = proc.exitStatus() == QProcess.NormalExit and proc.exitCode() == 0
     if not ok and not cancelled:
         tail = "".join(out).strip().splitlines()

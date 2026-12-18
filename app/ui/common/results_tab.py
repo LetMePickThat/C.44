@@ -528,7 +528,8 @@ class ResultsTab(QWidget):
             return
         self.btn_verify.setEnabled(False)
         self.lbl_verify.setText(f"Verifying advice {a['n']} (each step recomputes the whole mission)...")
-        self._verify_worker = VerifyWorker(self.mission, a, self)
+        from ui.common.widgets import detach
+        self._verify_worker = detach(VerifyWorker(self.mission, a, self))   # (audit 2 N1: survives a closed tab)
         self._verify_worker.progress.connect(lambda s: self.lbl_verify.setText(f"advice {a['n']}: {s}"))
         self._verify_worker.done.connect(lambda res: self._on_verified(a, res))
         self._verify_worker.failed.connect(lambda msg: (self.lbl_verify.setText(msg), self.btn_verify.setEnabled(True)))
@@ -542,7 +543,8 @@ class ResultsTab(QWidget):
         self._fill_advice()
 
     def _run_montecarlo(self) -> None:
-        self._mc_worker = MonteCarloWorker(self.mission, self)
+        from ui.common.widgets import detach
+        self._mc_worker = detach(MonteCarloWorker(self.mission, self))
         self._mc_worker.progress.connect(lambda t: self.lbl_mc.setText(f"Monte-Carlo: {t}"))
         self._mc_worker.done.connect(self._on_mc_done)
         self._mc_worker.failed.connect(self._on_mc_failed)

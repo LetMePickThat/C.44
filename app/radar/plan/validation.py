@@ -71,7 +71,7 @@ VERIFY_BISECTIONS = int(P.get("tool.validation.verify_bisections"))
 VERIFY_EXTENSIONS = 2          # the estimate doubled at most twice when it does not hold yet (method, P2)
 TOL = 1e-9
 STATES = ("OK", "ALERT", "DEGRADED", "NOK")     # DEGRADED: pass R3d, a search volume held at a reduced range
-TIGHT_TOL = 0.005              # pass R3d (M2): a resource within this of the load ceiling is "at the limit"
+TIGHT_TOL = float(P.get("tool.display.utilisation_tol"))   # pass R3d (M2): a resource within this of the load ceiling is "at the limit"
 
 
 def overall(counts: Dict[str, int]) -> str:

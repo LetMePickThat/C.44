@@ -55,7 +55,7 @@ central body (ICRF axes, km, km/s, s):
     (PN end) DACS off, attitude frozen, ballistic;
   - RV-2 (user, 17 December 2026: RVs on targets of every information source): a launched RV's target may be a
     supplied state (its launch's source "track"; RV-3 feeds it from the radar's data link): the guidance reads a
-    target state given at each sub-step start (World.set_target_supply, held over the sub-step, extrapolated between
+    target state given at each sub-step start (LiveSim.set_target_supply, held over the sub-step, extrapolated between
     updates by the supplier), the truth targets unchanged (their states copies of x: bit-equal); an RV waits, nose
     held, while its supplied target is unknown at t.
   - an object below the body's mean radius is marked impacted and stops; the ship below it (its own manoeuvres,
@@ -704,6 +704,10 @@ class LiveSim:
             self.rv_ext[i] = _src is not None and _src != "truth"
         self._tgt_supply = None                        # RV-2: (kid, t) -> (r_km, v_kms) | None, set by the sim
         self._rv_lost = None                           # RV-4: (kid) -> the self-destruct truth instant | None
+        self._tgt_memo: dict = {}                      # (audit 5 P8) (kid, t) -> a supplied target's state over one
+                                                       #  step (the supplier asked up to 4 x per instant: _rv_control,
+                                                       #  _rk4_compiled / _accel's stages, _pn_update at t1 and t0);
+                                                       #  emptied at every step and on a restore (a seek back)
         self.rv_t_ign = np.full(n, np.nan)               # its ignition and burn-out times (from its launch time)
         self.rv_t_end = np.full(n, np.nan)
         self.rv_g = np.full(n, kl.RV.motor_accel_mps2)  # its main motor acceleration (m/s2, dispersion step 4)
@@ -1018,9 +1022,14 @@ class LiveSim:
             act[val] = self.active[tg[val]]
             ts[act] = xx[tg[act]]
             ok |= act
+        memo = self._tgt_memo
         for q in np.flatnonzero(ext):
             if self._tgt_supply is not None:
-                got = self._tgt_supply(self.rows[rows[q]].id, float(t))
+                key = (self.rows[rows[q]].id, float(t))
+                got = memo.get(key)
+                if got is None and key not in memo:
+                    got = self._tgt_supply(key[0], key[1])
+                    memo[key] = got                  # (audit 5 P8: one supplier call per (kid, t) per step)
                 if got is not None:
                     ts[q] = np.concatenate([np.asarray(got[0], float), np.asarray(got[1], float)])
                     ok[q] = True
@@ -1640,12 +1649,15 @@ class LiveSim:
         self.checkpoints = [c for c in self.checkpoints if c["t"] <= self.t + 1e-9]
         if not self.checkpoints or self.checkpoints[-1]["t"] < self.t - 1e-9:
             self.checkpoints.append(ck)
+        self._tgt_memo = {}                          # (audit 5 P8: states memoised over a step are of the discarded
+                                                     #  stretch, the future recomputed with the picture as it is now)
 
     # ------------------------------------------------------------------ advancing
     def step(self) -> bool:
         """One step (meta.step_s, split at the events inside it); False once the run is over (end date, ship lost)."""
         if self.done:
             return False
+        self._tgt_memo = {}                          # (audit 5 P8: the supplier's states over this step only)
         k, dt, x, active = self.k, self.dt, self.x, self.active
         events = self.events
         t0, t1 = k * dt, min((k + 1) * dt, self.duration)

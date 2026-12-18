@@ -174,6 +174,8 @@ def ship_fingerprint() -> str:
         vals["model_sha256"] = hashlib.sha256(fh.read()).hexdigest()
     vals["regions"] = MATERIAL_REGIONS
     vals["materials"] = MATERIAL_NAMES
+    vals["material_values"] = {n: (tuple(MATERIALS[n].emissivity), MATERIALS[n].t_phys_k)   # (audit 2 M3: the
+                               for n in MATERIAL_NAMES}                                    #  values, not the names)
     vals["envelope"] = rm.ARRAY_ENVELOPE_M
     vals["algo"] = 3                       # 3: the 3D model (triangles) replaces the primitives
     return hashlib.sha256(json.dumps(vals, sort_keys=True, default=str).encode()).hexdigest()[:16]

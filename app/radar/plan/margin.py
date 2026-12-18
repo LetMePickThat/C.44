@@ -53,7 +53,7 @@ if SAT_STRETCH_TRACK[0] != 1.0 or sorted(SAT_STRETCH_TRACK) != SAT_STRETCH_TRACK
         sorted(SAT_STRETCH_SEARCH) != SAT_STRETCH_SEARCH or SAT_STRETCH_SEARCH[0] <= 1.0 or not 0.0 < P_LOSS_MAX < 1.0:
     raise ValueError(f"{P.path}: tool.global_opt.sat_stretch_track starts at 1 and rises, sat_stretch_search rises "
                      f"above 1, 0 < tracking.p_loss_max < 1")   # step 5.2 P7: cut-back of a non-linear resource
-TOL = 0.005                      # utilisation tolerance of the check (absolute)
+TOL = float(P.get("tool.display.utilisation_tol"))   # utilisation tolerance of the check (absolute)
 G_MAX = 1e4                      # guard: no resource bounds a volume (should not happen)
 SHIP = "ship energy"
 TIE_REL = 1e-9                   # constraints reached together within this (relative): the first declared names the limit

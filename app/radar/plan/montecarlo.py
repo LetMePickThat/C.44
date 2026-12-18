@@ -1065,8 +1065,8 @@ def track_look(upd: dict, st, mc: dict, pointing_hpbw: Optional[float] = None) -
                    range_samples=rng_s, doppler_samples=dop_s, velocity_samples=vel_s, tx_beam=pat.tx, rx_beam=rxb,
                    hpbw_lamd=pat.tx.hpbw, cluster=cluster, rx_cell_samples=rx_cells)
     # reference SNR of the accuracies: the mean signal SNR the look gives at the steady pointing law (no fluctuation)
-    rng = np.random.default_rng(0)
-    e = (st.pointing_hpbw if pointing_hpbw is None else pointing_hpbw) * rng.standard_normal((4000, 2))
+    rng = np.random.default_rng(int(P.get("tool.display.mc_seed_snr_ref")))
+    e = (st.pointing_hpbw if pointing_hpbw is None else pointing_hpbw) * rng.standard_normal((int(P.get("tool.display.mc_samples")), 2))
     tl.snr_ref = float(np.mean(10.0 ** ((tl.x_db - _track_loss(tl, e, rng)) / 10.0)))
     return tl
 
@@ -1084,14 +1084,14 @@ def _track_loss(tl: TrackLook, e: np.ndarray, rng: np.random.Generator) -> np.nd
     return base + rm._beam_loss_db(tl.tx_beam, r).min(axis=-1) + draw(tl.rx_cell_samples)
 
 
-def accuracy_kappa(tl: TrackLook, pointing_hpbw: float, n: int = 4000) -> float:
+def accuracy_kappa(tl: TrackLook, pointing_hpbw: float, n: int = int(P.get("tool.display.mc_samples"))) -> float:
     """kappa = E[snr_ref / SNR | detection] of a look (return on 3.3 from step 5.4): the measurement variance of the
     looks that detect, against its value at the look's mean SNR snr_ref, with the pointing error (Gaussian per axis,
     pointing_hpbw), the position losses and the target fluctuation (Gamma of the look's shape) drawn as in
     simulate_bracket; each draw weighed by its exact probability of detection. Fixed seed: the analytic budget is
     deterministic."""
     from scipy.stats import ncx2
-    rng = np.random.default_rng(12345)
+    rng = np.random.default_rng(int(P.get("tool.display.mc_seed_kappa")))
     e = max(float(pointing_hpbw), 0.0) * rng.standard_normal((n, 2))
     lin = 10.0 ** ((tl.x_db - _track_loss(tl, e, rng)) / 10.0)
     k = float(tl.shape)
@@ -1103,14 +1103,14 @@ def accuracy_kappa(tl: TrackLook, pointing_hpbw: float, n: int = 4000) -> float:
     return max(1.0, float((w * tl.snr_ref / lam).sum() / w.sum()))
 
 
-def miss_chain_pds(tl: TrackLook, st, nav_rad: float, n_lost: int, t0_s: float, n: int = 4000) -> List[float]:
+def miss_chain_pds(tl: TrackLook, st, nav_rad: float, n_lost: int, t0_s: float, n: int = int(P.get("tool.display.mc_samples"))) -> List[float]:
     """Pd of the look in each state of the miss chain (k consecutive misses so far), CONDITIONED on those misses
     (return on 3.3 from step 5.4): the predicted cross-range errors of the looks are drawn jointly, the first from the
     steady prediction st.p_cross, each next one coasted from it (F x + w over the period), so a large filter error
     gives misses in a row as in the draws; navigation per look; target power the same within T0 (period below T0),
     else a new one. pds[k] = 1 - E[prod_{j<=k} miss_j] / E[prod_{j<k} miss_j]. Fixed seed (deterministic)."""
     from scipy.stats import ncx2
-    rng = np.random.default_rng(54321)
+    rng = np.random.default_rng(int(P.get("tool.display.mc_seed_miss_chain")))
     f, q = st.f, st.q
     lp = np.linalg.cholesky(st.p_cross + 1e-30 * np.eye(3))
     lq = np.linalg.cholesky(q + 1e-30 * np.eye(3))

@@ -217,6 +217,9 @@ class LiveMission:
         elif last.get("stale") and self.bg_relief is not None and self.bg_relief.newer(rkey, last["t_s"]):
             done = self.bg_relief.latest(rkey)       # (a background relief of these inputs finished since)
             last.update(rl=done["rl"], frames=done["frames"], t_s=done["t_s"], stale=False)
+        elif last.get("stale") and self.bg_relief is not None and self.bg_relief.idle_for_other(rkey):
+            self.bg_relief.get(rkey, compute, frames_now, float(t_s))   # (audit 2 M1: the job that ran when these
+            self.stats["relief_background"] += 1                         #  inputs came in was another's: submit now)
         age = max(0.0, float(t_s) - float(last["t_s"])) if last.get("stale") else 0.0
         out = {}
         for sid, v in last["rl"].items():
@@ -478,6 +481,12 @@ class BackgroundRelief:
             self.stats["waited"] += 1
             return job.result()
         return done
+
+    def idle_for_other(self, rkey) -> bool:
+        """No job runs and the last result is of other inputs than rkey (nothing would ever refresh it)."""
+        with self._lock:
+            job = self._job
+            return (job is None or job.done()) and self._done is not None and self._done["rkey"] != rkey
 
     def newer(self, rkey, t_s: float) -> bool:
         with self._lock:

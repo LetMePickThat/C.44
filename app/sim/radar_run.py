@@ -221,6 +221,9 @@ class StreamWorld:
         self.surfaces.auto = False                       # (updated with the views, under the stream's lock)
         self.readers: list = []
         self.lag = False
+        self.rv_feed = None                              # (audit 5 C1) the RV feed source (sim.rv_link.RvSource):
+                                                         #  its feed_horizon() caps what the record may cover
+                                                         #  while a track-sourced RV is in flight (run() sets it)
         self._nolock = contextlib.nullcontext()
         self.truth = self.g = None
         self.stream.advance_to(min(self.lead, self.stream.duration))
@@ -272,8 +275,13 @@ class StreamWorld:
         """The views readable up to t at least (the stream advanced here when needed, in the caller's thread)."""
         if t <= self.readable_to + 1e-9:
             return
+        lim = min(float(t) + self.margin + self.step, self.stream.duration)
+        if self.rv_feed is not None:                 # (audit 5 C1: the record at most up to the feed's horizon
+            cap = self.rv_feed.feed_horizon()        #  while a track-sourced RV is in flight; the engine's
+            if cap is not None:                      #  stretch then stops there, the push advances the horizon)
+                lim = min(lim, cap)
         with self._lock():
-            self.stream.advance_to(min(float(t) + self.margin + self.step, self.stream.duration))
+            self.stream.advance_to(lim)
         self._view()
 
     def start_worker(self):
@@ -496,6 +504,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
     from sim.rv_link import RvSource                 # (RV-3: the radar -> RV feed; the truth consumes it ahead)
     rv_src = RvSource(lambda: world.stream.sc) if world is not None else None
     if rv_src is not None:
+        world.rv_feed = rv_src                        # (audit 5 C1: its horizon caps the record, ensure())
         world.stream.set_target_supply(rv_src.supply, rv_src.lost)   # (RV-4: the lost tracks' self-destructions)
     pending_live = sorted(live, key=lambda ev: float(ev["t_s"])) if world is not None else []
     if stage_cb:
@@ -529,9 +538,16 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
             world.ensure(t_stop)
             if world.done and world.duration < end[0]:
                 end[0] = world.duration
-        seg = eng.run_to(min(t_stop, end[0]), 1.0, cb)
+        t_run = min(t_stop, end[0])
+        if world is not None:
+            # (audit 5 C1: the record may stop at the feed's horizon while a track-sourced RV is in flight;
+            #  the stretch stops there, the push below advances the horizon, the next stretch goes on; the same
+            #  order ensure -> engine -> push as the Player, bit-equal between them)
+            t_run = min(t_run, world.readable_to)
+        seg = eng.run_to(t_run, 1.0, cb)
         if rv_src is not None:
             rv_src.push(getattr(seg, "rv_link", ()))
+            rv_src.publish(float(eng.t))
         rv_msgs.extend(getattr(seg, "rv_link", ()))
         return seg
     prog = f"{os.path.splitext(setup.path)[0]}.radar_progress.txt"

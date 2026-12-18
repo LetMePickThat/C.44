@@ -623,7 +623,7 @@ class SceneView(QWidget):
         self._install_label_drag()
         self._update_sky()
         # the linked scenario (pass S2)
-        self._scn_link = None                          # gui/scenario_link.ScenarioLink
+        self._scn_link = None                          # ui/common/scenario_link.ScenarioLink
         self._scn_t = 0.0
         self._scn_ident: List[str] = []                # each object's identity
         self._scn_rows = np.zeros(0, int)              # the objects shown (present at t)
@@ -645,7 +645,7 @@ class SceneView(QWidget):
 
     # ------------------------------------------------------------------ the linked scenario (pass S2)
     def set_scenario(self, link, t: float = 0.0) -> None:
-        """The scenario's objects at t (link: gui/scenario_link.ScenarioLink, None: none)."""
+        """The scenario's objects at t (link: ui/common/scenario_link.ScenarioLink, None: none)."""
         if link is not self._scn_link:
             self._scn_sel = None
             self._scn_ident = [] if link is None else [

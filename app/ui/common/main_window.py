@@ -88,7 +88,7 @@ class MainWindow(QMainWindow):
         self.grid = geo.SphereGrid(res_deg=GRID_RES_DEG)
         self.results: Optional[ResultsTab] = None
         self._worker: Optional[CalcWorker] = None
-        self._progress_dlg = None                     # gui/calc_progress.CalcProgress while a calculation runs
+        self._progress_dlg = None                     # ui/common/calc_progress.CalcProgress while a calculation runs
 
         # (user, 29 October 2026) the scenario is a separate tool (scenario_tool.py, ui/gui/scenario_window.py)
         self.prep = PrepTab(mission if mission is not None else md.empty_mission(), self.grid)
@@ -307,16 +307,21 @@ class MainWindow(QMainWindow):
         title = {rules.RULES: "RULES STANDARD plan", rules.LIGHT: "RULES LIGHT plan"}.get(
             rules.kind_of(mission), "REFERENCE plan (benchmark)")   # planner P4, LIGHT (spec 8)
         self._progress_dlg = CalcProgress(self, title, options_text(mission))   # P5, P6, P8
-        from radar.estimate import background  # (user, 13 November 2026: the fast estimate paused while
-        background.pause_estimate(True)               # the exact calculation runs, resumed at its end)
-        self.prep.view._update_badge()
         # the progress (Documentation/radar/Exact_calculation_progress_specification.md, user 6 December 2026): the bar from
         # the parts of the work done, weighed by their last measured durations, read every second from the progress
         # file next to the mission (the tool's folder for a mission not saved yet)
         from infra import progress as pgr
         stem = os.path.splitext(self.prep.path)[0] if self.prep.path else os.path.join(pgr.APP_DIR, "unsaved_mission")
         pfile = f"{stem}.progress.txt"
-        open(pfile, "w", encoding="utf-8").close()
+        try:
+            open(pfile, "w", encoding="utf-8").close()
+        except OSError as exc:                        # (audit 2 N3: nothing paused or started yet: the dialog closed)
+            self._progress_dlg.close()
+            QMessageBox.warning(self, "Calculation", f"The progress file cannot be written: {exc}")
+            return
+        from radar.estimate import background  # (user, 13 November 2026: the fast estimate paused while
+        background.pause_estimate(True)               # the exact calculation runs, resumed at its end)
+        self.prep.view._update_badge()
         self._tracker = pgr.Tracker(pfile, {})
         self._progress_timer = QTimer(self)
         self._progress_timer.timeout.connect(self._show_progress)

@@ -9,6 +9,18 @@ from PyQt5.QtCore import QLocale, QPoint, QRect, QSize, Qt, pyqtSignal
 from PyQt5.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QHBoxLayout, QLabel, QLayout,
                              QVBoxLayout)
 
+_RUNNING_THREADS: set = set()
+
+
+def detach(thread):
+    """(audit 2 N1) A background QThread no widget owns: a parent closed or deleted while it runs (a tab closed, the
+    window closed) would destroy a running thread, which aborts the process. Held here until it finishes."""
+    thread.setParent(None)
+    _RUNNING_THREADS.add(thread)
+    thread.finished.connect(lambda t=thread: _RUNNING_THREADS.discard(t))
+    return thread
+
+
 
 class DecimalSpinBox(QDoubleSpinBox):
     """QDoubleSpinBox that accepts '.' and ',' interchangeably as the decimal separator, regardless of the

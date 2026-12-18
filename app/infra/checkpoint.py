@@ -36,11 +36,12 @@ _STATE = threading.local()        # the active checkpointer of this thread (None
 
 
 def fingerprint(mission: dict, extra: Optional[dict] = None) -> str:
-    """The validity of a set of checkpoints: the mission computed, the parameter fingerprint, the model version and
-    the options (extra)."""
+    """The validity of a set of checkpoints: the mission computed, the parameters' values stamp (audit 2 M1: not the
+    cost-table fingerprint, which skips the optimiser, redundancy, confirmation, frames and Monte-Carlo settings the
+    exact plan reads), the model version and the options (extra)."""
     from infra import params
     from radar.rf import radar_model as rm
-    blob = json.dumps({"mission": mission, "params": params.fingerprint(params.P), "model": rm.MODEL_VERSION,
+    blob = json.dumps({"mission": mission, "params": params.values_stamp(params.P), "model": rm.MODEL_VERSION,
                        "extra": extra or {}}, sort_keys=True, default=str)
     return hashlib.sha1(blob.encode("utf-8")).hexdigest()[:20]
 

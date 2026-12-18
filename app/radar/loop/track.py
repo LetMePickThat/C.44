@@ -70,6 +70,8 @@ from radar.track import tracking as trk
 from radar.track import trackmodel as tm_
 from infra.params import P
 
+RANGE_CELL_KM_MHZ = float(P.get("tool.display.range_cell_km_mhz"))   # (audit 2 L4: a rounded c / 2 in km x MHz)
+
 from .datalink import RV_PERIOD_S
 
 from cms import cms as cms_
@@ -469,8 +471,8 @@ class TrackManager:
         ns = types.SimpleNamespace(phi=np.array([phi]), eps=np.array([eps]))
         try:
             return bool(mo.Sphere._mask(ns, sec)[0])
-        except Exception:
-            return False
+        except (KeyError, ValueError, TypeError, IndexError):   # (audit 2 L8: a malformed volume only;
+            return False                                              #  any other error is a bug, not a silent Ku)
 
     def _schedule(self, k: int, kind: str, payload) -> int:
         self.due_ev.setdefault(int(k), []).append((kind, payload))
@@ -1276,7 +1278,7 @@ class TrackManager:
 
     def _ku_cell_km(self, sc) -> float:
         wf = self._ku_wf(sc.sid)
-        return 0.15 / max(float(wf.get("sig_bw_mhz", 1.0)), 1e-6)
+        return RANGE_CELL_KM_MHZ / max(float(wf.get("sig_bw_mhz", 1.0)), 1e-6)
 
     def _ku_wf(self, sid: str) -> dict:
         for t in (self.cm.res_tracking or {}).get("sectors", []):
@@ -1363,7 +1365,7 @@ class TrackManager:
             d_true = offset_dir(db, n_f, e_u, e.off_u_deg, e.off_v_deg)
             d_meas = cm.rot(t_b) @ offset_dir(d_true, n_f, e_u, ex, ey)
             wf = self._ku_wf(tr.sid)
-            cell = 0.15 / max(float(wf.get("sig_bw_mhz", 1.0)), 1e-6)
+            cell = RANGE_CELL_KM_MHZ / max(float(wf.get("sig_bw_mhz", 1.0)), 1e-6)
             sig_r = cell / math.sqrt(2.0 * max(snr, 1e-12))
             r_meas = float(e.range_km) + sig_r * float(cm.rng.standard_normal())
             self._update_pos(tr, d_meas, r_meas, sig, sig_r)
