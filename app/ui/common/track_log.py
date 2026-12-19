@@ -17,10 +17,31 @@ nearest / d_km / d_sigma: the nearest other live track, its distance in km and i
 (range x angular sigma), from the last snapshot before the event for an end (lost, dropped), from the snapshot
 after it for an opening; "-" when this track is not in that snapshot (it opened and ended within one tick). The
 snapshot is up to one tick (about 0.1 s) away from the event: the distances are approximate.
+LOAD lines (user, 19 December 2026: are the losses a face's shedding?): every tool.display.track_log_load_period_s of
+scenario time, TrackLog.load (called with each engine step by the same wrapper) writes one comment line (starting "#LOAD",
+so a reader of the events skips it):
+  #LOAD | t_s | tws | ku | other | then, for each face 0..3, 8 fields: s_search ku_search s_conf ku_conf ku_upd lost fill level
+t_s = the start of the period; the looks counted over the period (search looks of the volumes, confirmation looks, the Ku
+updates of the tracks, the looks lost by rotation); fill = the face's loop buffer at the period's end (0..1+), level = the
+shedding level reached in the period (0 none, 1 P5, 2 P4); tws / ku / other = the live tracks by mode at the last snapshot.
+LOSSX lines (user, 19 December 2026: why does a group of TWS tracks lose its detections?): for every TWS "lost", one comment
+line after the loss, "#LOSSX", read from the tracker (the lost track kept in its coast list: last association, updates) and
+from what the log kept for tool.display.track_log_det_keep_s of scenario time (the S detections of every step, the tracks'
+states every track_log_hist_dt_s):
+  #LOSSX | t_s | track | volume | since_tws_s | before | idle_s | updates | dets_beam | dets_gate | by_other | known | to_confirm | none | others
+since_tws_s: time since the track entered TWS (a mode change from Ku, or its opening), before: the mode / event it came from
+(a Ku -> TWS change sets the clock of the rule to that instant, radar/loop/track.py _set_mode); idle_s: the time without
+association when it was lost; dets_beam: the S detections of the idle span within the gate's angle of the track's state at
+their instant (the larger of GATE_SIGMA sigmas and MERGE_HPBW beamwidths, the manoeuvre envelope not counted); dets_gate: of
+those, the ones also within GATE_SIGMA range sigmas; of dets_gate, what became of them: by_other (updated another track,
+"others" lists their numbers), known (a plot known: job -2, not confirmed again), to_confirm (sent to a confirmation),
+none (job -1 and no track at the loss: no confirmation, a direction no face observes, or not decided yet). dets_gate = 0: the radar saw nothing at the track's place (no S detection
+at all), the cause is upstream of the association.
 Switched with the Player's perf log (tool.display.perf_log): off, nothing is written. Read by tools/track_loss_diag.py.
 """
 from __future__ import annotations
 
+import collections
 import math
 from typing import Dict, Iterable, Optional
 
@@ -29,6 +50,12 @@ import numpy as np
 from infra.params import P
 
 ENABLED = bool(P.get("tool.display.perf_log"))
+LOAD_PERIOD_S = float(P.get("tool.display.track_log_load_period_s"))
+DET_KEEP_S = float(P.get("tool.display.track_log_det_keep_s"))
+HIST_DT_S = float(P.get("tool.display.track_log_hist_dt_s"))
+GATE_SIGMA = float(P.get("tool.loop.track_gate_sigma"))
+MERGE_HPBW = float(P.get("tool.loop.merge_hpbw"))
+LOAD_FIELDS = ("s_search", "ku_search", "s_conf", "ku_conf", "ku_upd", "lost", "fill", "level")
 
 
 class TrackLog:
@@ -39,11 +66,93 @@ class TrackLog:
         self._live: Dict[int, dict] = {}              # the tracks of the last snapshot
         self._pend: list = []                         # the tracker's events not written yet
         self._t = float("-inf")
+        self._f.write("# #LOAD | t_s | tws | ku | other | per face 0..3: " + " ".join(LOAD_FIELDS) + "\n")
+        self._k: Optional[int] = None                 # the LOAD period under way (index)
+        self._n = np.zeros((4, 6))                    # its looks per face: the first six fields
+        self._fill = np.zeros(4)
+        self._lv = np.zeros(4, int)
+        self._f.write("# #LOSSX | t_s | track | volume | since_tws_s | before | idle_s | updates | dets_beam | dets_gate | "
+                      "by_other | known | to_confirm | none | others\n")
+        self._dets: collections.deque = collections.deque()    # (t, range km, direction, S beamwidth, the detection)
+        self._hist: Dict[int, collections.deque] = {}          # track -> (t, r km, v km/s, angle sigma deg, range sigma km)
+        self._tws: Dict[int, tuple] = {}                       # track -> (t it entered TWS, what it came from)
+
+    def _keep_dets(self, st) -> None:
+        """The S detections of one step (never raises)."""
+        ds = [d for d in getattr(st, "detections", ()) if str(d.band) == "S" and getattr(d, "dir_meas", None) is not None]
+        if not ds:
+            return
+        lid = np.asarray(st.lk_id, np.int64) if hasattr(st, "lk_id") else None
+        for d in ds:
+            hp = math.nan
+            try:
+                j = int(np.searchsorted(lid, int(d.look_id))) if lid is not None else None
+                if j is not None and j < len(lid) and int(lid[j]) == int(d.look_id):
+                    hp = float(st.look_object(j).hpbw_deg)
+            except Exception:
+                pass
+            self._dets.append((float(d.t_s), float(d.range_km), np.asarray(d.dir_meas, float), hp, d))   # (the detection itself:
+            #  its job / track are set when the radar decides it, later than its step: read at the loss)
+        t1 = float(st.t1_s)
+        while self._dets and self._dets[0][0] < t1 - DET_KEEP_S:
+            self._dets.popleft()
+
+    def load(self, st, thermal: Optional[dict]) -> None:
+        """One engine step (Step / FastStep) and the faces' thermal status ({face: (fill, level, alert)}): accumulated by
+        period, a LOAD line written when the period ends. Never raises (a measurement tool)."""
+        try:
+            k = int(math.floor(float(st.t1_s) / LOAD_PERIOD_S + 1e-9))
+            if self._k is None or k < self._k:         # (first step, or the play went back in time: start again)
+                self._k = k
+                self._n[:] = 0.0
+                self._lv[:] = 0
+            elif k > self._k:
+                self._write_load()
+                self._k = k
+                self._n[:] = 0.0
+                self._lv[:] = 0
+            self._keep_dets(st)
+            n = self._n
+            if getattr(st, "n_looks", 0):
+                ev = st.ev
+                faces = np.asarray(ev["face"])[st.lk_e].astype(int)
+                bands = np.asarray(ev["band"])[st.lk_e].astype(int)       # 0 S, 1 Ku
+                for b in (0, 1):
+                    n[:, b] += np.bincount(faces[bands == b], minlength=4)[:4]
+            elif getattr(st, "looks", None):
+                for lk in st.looks:
+                    n[int(lk.face), 0 if lk.band == "S" else 1] += 1.0
+            for lk in getattr(st, "conf_looks", ()):
+                n[int(lk.face), 2 if lk.band == "S" else 3] += 1.0
+            for h in getattr(st, "track_hits", ()):
+                n[int(h["face"]), 4] += 1.0
+            n[:, 5] += np.asarray(getattr(st, "lost", np.zeros(4)), float)[:4]
+            for f, (fill, lv, _a) in (thermal or {}).items():
+                self._fill[int(f)] = float(fill)
+                self._lv[int(f)] = max(int(self._lv[int(f)]), int(lv))
+        except Exception:
+            pass
+
+    def _write_load(self) -> None:
+        modes = [str(d.get("mode", "")) for d in self._live.values()]
+        tws, ku = modes.count("tws"), modes.count("ku")
+        cols = []
+        for f in range(4):
+            cols += [f"{int(x)}" for x in self._n[f]] + [f"{self._fill[f]:.2f}", str(int(self._lv[f]))]
+        self._f.write(f"#LOAD | {self._k * LOAD_PERIOD_S:.1f} | {tws} | {ku} | {len(modes) - tws - ku} | "
+                      + " ".join(cols) + "\n")
 
     def push(self, e: dict) -> None:
         """One tracker event (TrackManager.events row) of a step; written by the next update."""
-        if str(e.get("event")) in ("opened", "re-acquired", "lost", "dropped"):
+        ev = str(e.get("event"))
+        if ev in ("opened", "re-acquired", "lost", "dropped"):
             self._pend.append(dict(e))
+        if ev in ("opened", "re-acquired", "mode"):     # (the instant a track enters TWS, for the #LOSSX line)
+            tid = int(e["track"])
+            if str(e.get("mode")) == "tws":
+                self._tws[tid] = (float(e["t_s"]), str(e.get("previous") or ev))
+            else:
+                self._tws.pop(tid, None)
 
     @staticmethod
     def _nearest(tid: int, d: Optional[dict], others: Dict[int, dict]):
@@ -61,6 +170,48 @@ class TrackLog:
         sig = max(float(np.linalg.norm(r)) * math.radians(float(d.get("sigma_deg", 0.0))), 1e-9)
         return str(best[1]), f"{best[0]:.3f}", f"{best[0] / sig:.2f}"
 
+    def _lossx(self, te: float, tid: int, e: dict, tr) -> None:
+        """The #LOSSX line of a TWS track lost at te (tr: the track kept in the coast list, or None)."""
+        t_as = float(getattr(tr, "t_assoc", math.nan)) if tr is not None else math.nan
+        t0 = t_as if math.isfinite(t_as) else te - DET_KEEP_S
+        t_in, before = self._tws.get(tid, (math.nan, "-"))
+        hist = self._hist.get(tid)
+        n_b = n_g = 0
+        kind = collections.Counter()
+        others = []
+        if hist:
+            for td, rk, dd, hp, det in self._dets:
+                trk, job = int(getattr(det, "track", -1)), int(getattr(det, "job", -1))
+                if td < t0 - 1e-9 or td > te + 1e-9:
+                    continue
+                h = min(hist, key=lambda x: abs(x[0] - td))
+                if abs(h[0] - td) > 2.0 * max(HIST_DT_S, 0.1) + 1.0:
+                    continue
+                pos = h[1] + h[2] * (td - h[0])
+                rr = float(np.linalg.norm(pos))
+                ang = math.degrees(math.acos(max(-1.0, min(1.0, float(pos @ dd) / max(rr, 1e-12)))))
+                if ang > max(GATE_SIGMA * h[3], MERGE_HPBW * (hp if math.isfinite(hp) else 0.0)):
+                    continue
+                n_b += 1
+                if abs(rk - rr) > GATE_SIGMA * h[4]:
+                    continue
+                n_g += 1
+                if trk >= 0 and trk != tid:
+                    kind["other"] += 1
+                    others.append(trk)
+                elif job == -2:
+                    kind["known"] += 1
+                elif job >= 0:
+                    kind["conf"] += 1
+                else:
+                    kind["none"] += 1
+        sid = getattr(tr, "sid", "") if tr is not None else ""
+        self._f.write(f"#LOSSX | {te:.3f} | {tid} | {sid} | "
+                      f"{(te - t_in) if math.isfinite(t_in) else float('nan'):.1f} | {before} | "
+                      f"{(te - t_as) if math.isfinite(t_as) else float('nan'):.1f} | {getattr(tr, 'n_upd', '')} | {n_b} | {n_g} | "
+                      f"{kind['other']} | {kind['known']} | {kind['conf']} | {kind['none']} | "
+                      f"{','.join('T' + str(o) for o in sorted(set(others))[:6])}\n")
+
     def _line(self, t: float, tid: int, ev: str, d: Optional[dict], why: str = "", nn=("-", "-", "-"),
               extra: Optional[dict] = None) -> None:
         d = d or extra or {}
@@ -75,6 +226,9 @@ class TrackLog:
             self._f.write(f"{t:10.3f} | - | reset | | | | the play went back in time (from {self._t:.3f}) | | | | |\n")
             self._live.clear()
             self._pend.clear()
+            self._dets.clear()
+            self._hist.clear()
+            self._tws.clear()
         self._t = t
         now = {int(d["track"]): d for d in tracks}
         for e in self._pend:
@@ -85,10 +239,25 @@ class TrackLog:
             if ev in ("lost", "dropped"):
                 d = self._live.get(tid)
                 self._line(te, tid, ev, d, why, self._nearest(tid, d, self._live), extra=e)
+                if ev == "lost" and str(e.get("mode", (d or {}).get("mode", ""))) == "tws":
+                    try:
+                        self._lossx(te, tid, e, (coast or {}).get(tid))
+                    except Exception:
+                        pass
             else:
                 d = now.get(tid)
                 self._line(te, tid, ev, d, why, self._nearest(tid, d, now), extra=e)
         self._pend.clear()
+        for tid, d in now.items():                      # (the states kept for the #LOSSX lines)
+            h = self._hist.setdefault(tid, collections.deque())
+            if not h or t - h[-1][0] >= HIST_DT_S - 1e-9:
+                sg = float(d.get("sigma_deg", 0.0))
+                h.append((t, np.asarray(d["r_km"], float), np.asarray(d.get("v_kmps", (0.0, 0.0, 0.0)), float), sg,
+                          float(d.get("sigma_r_km", 0.0))))
+            while h and h[0][0] < t - DET_KEEP_S:
+                h.popleft()
+        for tid in [k for k, h in self._hist.items() if k not in now and (not h or h[-1][0] < t - DET_KEEP_S)]:
+            del self._hist[tid]
         for tid, d in sorted(now.items()):
             old = self._live.get(tid)
             if old is not None and str(old.get("identity")) != str(d.get("identity")):
@@ -98,6 +267,8 @@ class TrackLog:
 
     def close(self) -> None:
         try:
+            if self._k is not None:
+                self._write_load()
             self._f.close()
         except Exception:
             pass

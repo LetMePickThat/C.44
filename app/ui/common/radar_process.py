@@ -64,6 +64,7 @@ from __future__ import annotations
 import copy
 import math
 import os
+import sys
 import queue
 import threading
 import time
@@ -501,6 +502,7 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
         def _take_logged(st, _t0=_take0, _lg=trk_log):
             for e in getattr(st, "track_events", ()):
                 _lg.push(e)
+            _lg.load(st, player.thermal())              # (19 Dec 2026: the load of the faces, one LOAD line a second)
             _t0(st)
         player._take = _take_logged
     ev = _Events() if PERF_ON else None       # (tool.display.perf_log off: no row collected nor sent; Timed(None) no-op)
@@ -512,6 +514,31 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
     drift_sent = (None, None)
     uplink_sent: dict = {}                           # (uplink: the friendly objects' messages last sent)
     trk_enc = TrackEncoder()                         # (RT-PERF P2: what the display holds of the tracks)
+    sampler = None
+    if ev is not None:                               # (user, 19 Dec 2026: where the machine time of the engine goes)
+        from ui.common import engine_sampler
+        sampler = engine_sampler.start(os.path.splitext(path)[0] + ".engine_profile.txt")
+
+        def _timed(obj, attr: str, name: str) -> None:
+            """obj.attr wrapped in a Timed section (an instance's or a class's method; no effect on its result)."""
+            fn = getattr(obj, attr, None)
+            if fn is None:
+                return
+
+            def wrapped(*a, _fn=fn, **k):
+                with Timed(ev, name):
+                    return _fn(*a, **k)
+            setattr(obj, attr, wrapped)
+        _timed(FastEngine, "_round", "engine.round")          # the schedule / looks / detections / tracker rounds
+        _timed(FastEngine, "_step", "engine.step_pack")        # the step's gathering and the tracker's snapshot
+        _timed(player, "_take", "engine.take")                  # what a step added, kept and exported
+        _timed(player, "_flush_tracks", "engine.flush_tracks")
+        _timed(player, "beams_started", "engine.beams")
+        _timed(player, "uplink_picture", "engine.uplink")
+        _timed(trk_enc, "encode", "engine.trk_encode")
+        if replanner is not None:
+            _timed(replanner, "check", "engine.plan_check")
+            _timed(replanner, "ready", "engine.plan_ready")
     last_rec = None
     check_wall = time.perf_counter()
     try:
@@ -685,6 +712,8 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
         send("error", f"{type(exc).__name__}: {exc}")  #  error were outside the try: shown, never silent)
     finally:
         drift.stop()
+        if sampler is not None:
+            sampler.stop()
         if trk_log is not None:
             trk_log.close()
         if world is not None:
@@ -701,6 +730,14 @@ def main_entry(path, t0_s, speed, fps, cmd_q, out_q, parent_pid, model=None) -> 
     """The process's target: the app folder on the path is the parent's (multiprocessing spawn)."""
     try:
         run(path, t0_s, speed, fps, cmd_q, out_q, parent_pid, model)
+    except BaseException as exc:                    # (19 Dec 2026: an exception leaving run() ended the process silently, the
+        import traceback                            #  os._exit below hid it: the display waited for turns that never came)
+        tb = traceback.format_exc()
+        sys.stderr.write(tb)
+        try:
+            out_q.put(("error", f"engine process: {type(exc).__name__}: {exc}\n{tb[-1500:]}"))
+        except Exception:  # noqa: BLE001
+            pass
     finally:
         try:
             import multiprocessing as mp

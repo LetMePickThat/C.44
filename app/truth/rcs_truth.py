@@ -29,6 +29,7 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 from infra.params import P
+from .fast import _jit
 
 RCS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "truth", "rcs")
 NONE = "none"                                       # an object's rcs_file: the class's approximate model
@@ -63,6 +64,65 @@ def file_of(spec: dict, cls: str, defaults: Optional[Dict[str, str]] = None) -> 
     return (class_files() if defaults is None else defaults).get(cls)
 
 
+@_jit
+def interp_unit(tab, a):
+    """np.interp(a, arange(len(tab)), tab) at one point, without building the grid (the class models' angle table)."""
+    n = len(tab)
+    if a <= 0.0:
+        return tab[0]
+    if a >= n - 1:
+        return tab[n - 1]
+    j = int(math.floor(a))
+    return (tab[j + 1] - tab[j]) / 1.0 * (a - j) + tab[j]
+
+
+@_jit
+def _bil1(t, e0, a0, a1, we, wa):
+    return ((1 - we) * ((1 - wa) * t[e0, a0] + wa * t[e0, a1])
+            + we * ((1 - wa) * t[e0 + 1, a0] + wa * t[e0 + 1, a1]))
+
+
+@_jit
+def _scalar_kernel(mb, to_radar, e_tx, pv, ph, c, sdv, sdh, el0, az0, step):
+    """(mean dBsm, spread dB) of ONE (aspect, polarisation): rcs_truth.aspect, Table.dbsm and Table.spread_db in one
+    pass, the same operations in the same order on the same tables (19 December 2026, performance: each of them was a
+    dozen numpy calls on arrays of one element, 23 % of the engine's thread on TEST_MOON_MASS_RAID)."""
+    d0 = mb[0, 0] * to_radar[0] + mb[1, 0] * to_radar[1] + mb[2, 0] * to_radar[2]
+    d1 = mb[0, 1] * to_radar[0] + mb[1, 1] * to_radar[1] + mb[2, 1] * to_radar[2]
+    d2 = mb[0, 2] * to_radar[0] + mb[1, 2] * to_radar[1] + mb[2, 2] * to_radar[2]
+    e0_ = mb[0, 0] * e_tx[0] + mb[1, 0] * e_tx[1] + mb[2, 0] * e_tx[2]
+    e1_ = mb[0, 1] * e_tx[0] + mb[1, 1] * e_tx[1] + mb[2, 1] * e_tx[2]
+    e2_ = mb[0, 2] * e_tx[0] + mb[1, 2] * e_tx[1] + mb[2, 2] * e_tx[2]
+    zs = min(1.0, max(-1.0, d1))
+    el = math.asin(zs)
+    az = math.atan2(d0, d2)
+    ca, sa, ce, se = math.cos(az), math.sin(az), math.cos(el), math.sin(el)
+    h = -sa * e2_ + ca * e0_
+    v = -se * ca * e2_ - se * sa * e0_ + ce * e1_
+    psi = math.atan2(h, v)
+    el_deg = math.degrees(el)
+    az_deg = math.degrees(az) % 360.0
+    ne, na = pv.shape
+    fe = min(max((el_deg - el0) / step, 0.0), ne - 1.0)
+    ie = min(int(math.floor(fe)), ne - 2)
+    we = fe - ie
+    fa = ((az_deg - az0) % 360.0) / step
+    a0 = int(math.floor(fa)) % na
+    wa = fa - math.floor(fa)
+    a1 = (a0 + 1) % na
+    cp, sp = math.cos(psi), math.sin(psi)
+    bv, bh, bc = _bil1(pv, ie, a0, a1, we, wa), _bil1(ph, ie, a0, a1, we, wa), _bil1(c, ie, a0, a1, we, wa)
+    sigma = max(cp * cp * bv + sp * sp * bh + 2.0 * sp * cp * bc, 0.0)
+    dbsm = 10.0 * math.log10(max(sigma, 1e-30))
+    cp2, sp2 = cp ** 2, sp ** 2
+    wv, wh = cp2 * max(bv, 0.0), sp2 * max(bh, 0.0)
+    tot = wv + wh
+    spread = 0.0
+    if tot > 0.0:
+        spread = (wv * _bil1(sdv, ie, a0, a1, we, wa) + wh * _bil1(sdh, ie, a0, a1, we, wa)) / tot
+    return dbsm, spread
+
+
 class Table:
     """A model's truth table (see the module)."""
 
@@ -84,6 +144,7 @@ class Table:
                                    z[f"sdH_{b}"] if f"sdH_{b}" in z.files else zero)
         self._at: Dict[Tuple[str, float], Tuple[np.ndarray, ...]] = {}
         self._sd_at: Dict[Tuple[str, float], Tuple[np.ndarray, ...]] = {}
+        self._k: Dict[Tuple[str, float], Tuple[np.ndarray, ...]] = {}
 
     def at_frequency(self, band: str, f_ghz: float) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         """(PV, PH, C) (n_el, n_az) at f_ghz: linear in power between the table's frequencies (held beyond them)."""
@@ -152,6 +213,22 @@ class Table:
         wv, wh = cp2 * np.maximum(bil(pv), 0.0), sp2 * np.maximum(bil(ph), 0.0)
         tot = wv + wh
         return np.where(tot > 0.0, (wv * bil(sd[0]) + wh * bil(sd[1])) / np.where(tot > 0.0, tot, 1.0), 0.0)
+
+    def scalar(self, band: str, f_ghz: float, m_body: np.ndarray, to_radar: np.ndarray, e_tx: np.ndarray):
+        """(mean dBsm, spread dB) of one aspect: aspect() then dbsm() and spread_db() in one compiled pass (the same
+        values as those three on arrays of one element). m_body (3, 3), to_radar (3,), e_tx (3,)."""
+        key = (band, round(float(f_ghz), 9))
+        k = self._k.get(key)
+        if k is None:
+            pv, ph, c = self.at_frequency(band, f_ghz)
+            sd = self._sd_at.get(key)
+            if sd is None:
+                sd = self._interp_f(self.spreads[band], self.bands[band][0], f_ghz)
+                self._sd_at[key] = sd
+            k = self._k[key] = tuple(np.ascontiguousarray(a, dtype=np.float64) for a in (pv, ph, c, sd[0], sd[1]))
+        return _scalar_kernel(np.ascontiguousarray(m_body, dtype=np.float64), np.ascontiguousarray(to_radar, dtype=np.float64),
+                              np.ascontiguousarray(e_tx, dtype=np.float64), *k, float(self.el[0]), float(self.az[0]),
+                              self.step)
 
     def dbsm(self, band: str, f_ghz: float, el_deg, az_deg, psi_rad) -> np.ndarray:
         return 10.0 * np.log10(np.maximum(self.sigma_m2(band, f_ghz, el_deg, az_deg, psi_rad), 1e-30))

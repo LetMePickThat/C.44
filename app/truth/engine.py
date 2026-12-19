@@ -104,6 +104,14 @@ class Navigation:
         r, v = geo.ship_states_many(self.truth, ts)
         return geo.ship_m_many(self.truth, ts), r + self.dr_km, v + self.dv_kms
 
+    def matrices(self, ts: np.ndarray):
+        """many()'s first member alone: m ship -> ICRF (n, 3, 3) of the messages stamped ts (None with navigation errors,
+        as many). The same values to the bit, without the states nobody reads (19 December 2026, performance: the
+        Ku looks' rotation asked one instant at a time)."""
+        if self.errors:
+            return None
+        return geo.ship_m_many(self.truth, np.asarray(ts, float))
+
     def message(self, t: float, label: Optional[str] = None) -> dict:
         """A navigation message in the format of radar/rf/frames.py (+ w_ship_dps)."""
         m, w, r, v = self.state(t)

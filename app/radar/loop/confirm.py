@@ -33,6 +33,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Tuple
 
 import numpy as np
+from numba import njit
 
 from radar.rf import detection
 from radar.plan import optimizer as mo
@@ -69,13 +70,22 @@ def cycle_of(t: float, q: float = RM_CYCLE_S) -> int:
     return int(math.ceil(t / q - 1e-9))
 
 
+@njit(cache=True)
+def _offset_dir_kernel(d, e_u, du_deg, dv_deg):
+    """offset_dir in one compiled pass (19 December 2026, performance: a dozen numpy calls on three numbers, 9 % of the
+    engine's thread on TEST_MOON_MASS_RAID; the same operations in the same order)."""
+    k = e_u[0] * d[0] + e_u[1] * d[1] + e_u[2] * d[2]
+    a_h = e_u - k * d
+    a_h = a_h / np.sqrt(a_h[0] * a_h[0] + a_h[1] * a_h[1] + a_h[2] * a_h[2])
+    a_v = np.array([d[1] * a_h[2] - d[2] * a_h[1], d[2] * a_h[0] - d[0] * a_h[2], d[0] * a_h[1] - d[1] * a_h[0]])
+    x = d + math.tan(math.radians(du_deg)) * a_h + math.tan(math.radians(dv_deg)) * a_v
+    return x / np.sqrt(x[0] * x[0] + x[1] * x[1] + x[2] * x[2])
+
+
 def offset_dir(d: np.ndarray, n_face: np.ndarray, e_u: np.ndarray, du_deg: float, dv_deg: float) -> np.ndarray:
     """The direction at (du, dv) degrees from d in the oracle's local axes (radar.loop.outcome.Outcome._local_axes)."""
-    a_h = e_u - (e_u @ d) * d
-    a_h = a_h / np.linalg.norm(a_h)
-    a_v = np.cross(d, a_h)
-    x = d + math.tan(math.radians(du_deg)) * a_h + math.tan(math.radians(dv_deg)) * a_v
-    return x / np.linalg.norm(x)
+    return _offset_dir_kernel(np.ascontiguousarray(d, dtype=np.float64), np.ascontiguousarray(e_u, dtype=np.float64),
+                              float(du_deg), float(dv_deg))
 
 
 @dataclass
@@ -233,7 +243,11 @@ class ConfirmManager:
         if m is not None:
             return m
         m = None
-        if self.inputs.nav_many is not None:
+        if getattr(self.inputs, "nav_matrix_many", None) is not None:
+            got = self.inputs.nav_matrix_many(np.array([float(t)]))
+            if got is not None:
+                m = np.asarray(got[0], float)
+        elif self.inputs.nav_many is not None:
             got = self.inputs.nav_many(np.array([float(t)]))
             if got is not None:
                 m = np.asarray(got[0][0], float)

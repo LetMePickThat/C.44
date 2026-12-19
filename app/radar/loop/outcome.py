@@ -47,6 +47,7 @@ from dataclasses import dataclass, replace
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+from numba import njit
 
 from radar.plan import montecarlo as mc
 from radar.plan import optimizer as mo
@@ -62,6 +63,31 @@ AMB_MIN_PULSES = int(P.get("tool.loop.ambiguity_min_pulses"))
 STRAY_MAX_LOOKS = int(P.get("tool.loop.stray_max_looks"))
 STRAY_RX_CLUSTER = float(P.get("tool.loop.stray_rx_cluster"))
 AMB_CLEAN, AMB_FOLDED, AMB_STRAY = 0, 1, 2                      # Detection.amb
+
+
+@njit(cache=True)
+def _dot3(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+@njit(cache=True)
+def _off_kernel(d_c, e_u, e_v, off_u_deg, off_v_deg, scale):
+    """Offset of an echo from the beam axis in (u, v) of the face, in lambda / D_env: OutcomeEngine._local_axes and
+    offset_lam_d in one compiled pass (19 December 2026, performance: a dozen numpy calls on three numbers per echo)."""
+    a_h = e_u - _dot3(e_u, d_c) * d_c
+    a_h = a_h / np.sqrt(_dot3(a_h, a_h))
+    a_v = np.array([d_c[1] * a_h[2] - d_c[2] * a_h[1], d_c[2] * a_h[0] - d_c[0] * a_h[2], d_c[0] * a_h[1] - d_c[1] * a_h[0]])
+    dt = d_c + math.tan(math.radians(off_u_deg)) * a_h + math.tan(math.radians(off_v_deg)) * a_v
+    dt = dt / np.sqrt(_dot3(dt, dt))
+    df = dt - d_c
+    return _dot3(df, e_u) / scale, _dot3(df, e_v) / scale
+
+
+@njit(cache=True)
+def _loss_scalar(r, x, near):
+    """rm._beam_loss_db at one distance: the azimuthal mean of the pattern read at r, as a loss (dB)."""
+    g = np.interp(r, x, near)
+    return -10.0 * math.log10(max(g, 1e-12))
 
 
 @dataclass(frozen=True)
@@ -147,11 +173,10 @@ class Outcome:
 
     def offset_lam_d(self, lk: Look, e: Echo) -> np.ndarray:
         """The echo's offset from the beam axis in (u, v) of the face, in lambda / D_env."""
-        n_f, e_u, e_v, d_c, a_h, a_v = self._local_axes(lk)
-        dt = d_c + math.tan(math.radians(e.off_u_deg)) * a_h + math.tan(math.radians(e.off_v_deg)) * a_v
-        dt /= np.linalg.norm(dt)
-        du = np.array([(dt - d_c) @ e_u, (dt - d_c) @ e_v])
-        return du / (rm.lambda_m(lk.freq_ghz) / rm.ARRAY_ENVELOPE_M)
+        n_f, e_u, e_v = self._faces[int(lk.face)]
+        du, dv = _off_kernel(np.asarray(lk.dir_ship, float), e_u, e_v, float(e.off_u_deg), float(e.off_v_deg),
+                             rm.lambda_m(lk.freq_ghz) / rm.ARRAY_ENVELOPE_M)
+        return np.array([du, dv])
 
     # -------------------------------------------------------------------------------------------- SNR
     def mean_snr_db(self, lk: Look, e: Echo) -> float:
@@ -169,7 +194,7 @@ class Outcome:
         bm = st.models[i]
         off = self.offset_lam_d(lk, e)
         if bm.tx_beam is not None:
-            snr -= float(rm._beam_loss_db(bm.tx_beam, np.array([math.hypot(*off)]))[0])
+            snr -= _loss_scalar(math.hypot(*off), *rm._beam_near(bm.tx_beam))
         if bm.rx_beam is not None and bm.rx_cell > 0.0:
             snr -= self._rx_loss_db(bm, off)
         return snr
@@ -178,7 +203,7 @@ class Outcome:
     def _rx_loss_db(bm: "mc.BinModel", off: np.ndarray) -> float:
         """RX gain loss at the offset off (lambda / D) reduced to the nearest RX beam of the cluster."""
         d_rx = mc.reduce_hex(off[None, :], bm.rx_cell)[0]
-        return float(rm._beam_loss_db(bm.rx_beam, np.array([math.hypot(*d_rx)]))[0])
+        return _loss_scalar(math.hypot(*d_rx), *rm._beam_near(bm.rx_beam))
 
     def _drawn_losses_db(self, bm: "mc.BinModel", rng: Optional[np.random.Generator] = None) -> float:
         r = self.rng if rng is None else rng

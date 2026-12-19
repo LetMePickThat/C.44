@@ -38,6 +38,7 @@ from radar.loop.interface import Echo, Look
 from . import geometry as geo
 from . import rcs_truth as rt
 from .propagate import Truth, TruthAhead
+from .fast import _jit
 
 CONE_HPBW = float(P.get("sim.oracle.beam_cone_hpbw"))
 _FACES = [tuple(np.array(v, float) for v in opt.face_frame(p)) for p in opt.FACE_PHI]      # (n, e_u, e_v) per face
@@ -46,6 +47,7 @@ _FACES = [tuple(np.array(v, float) for v in opt.face_frame(p)) for p in opt.FACE
 LN10_10 = math.log(10.0) / 10.0
 PREFILTER_MARGIN = 1.2          # RMPv2 R1 g: look_many's pre-filter cone, x the exact cone (the exact test follows)
 PREFILTER_ABS_DEG = 0.5         # ... plus this (the ship's motion between the records)
+CAND_KERNEL = True               # the pre-filter in one compiled pass (False: the numpy chain, the reference of its check)
 PREFILTER_POS_KM = 1.0          # ... plus the angle of this position error (linear states between the records)
 PREP_CHUNK = 256                # RT-PERF V1: prepare_many's instants per batch (memory: instants x rows x 3), as GEO_CHUNK
 
@@ -56,6 +58,46 @@ def _class_shape(cls: str, overrides_json: str, f_ghz: float) -> float:
     import json
     tgt = rm.target_for_sector({"id": "oracle", "target_type": cls, **json.loads(overrides_json)})
     return float(rm.FLUCTUATIONS[tgt.fluctuation(float(f_ghz))])
+
+
+ARRAY_KM_ = np.asarray(geo.ARRAY_KM, float)
+
+
+@_jit
+def _cand_kernel(r_km, k, w, two, rows, t_app, t_imp, ts, r0, m, d_c, cone0, pos_km):
+    """The pre-filter of Oracle.candidates in one pass without temporaries (19 December 2026, performance: the
+    (looks x bodies x 3) arrays of the numpy chain, 15 % of the engine's thread on TEST_MOON_MASS_RAID): per look,
+    True when a live body lies in the widened cone; the same tests, the body loop ending at the first one that passes
+    (the answer is an any). r_km (T, N, 3) read at record k (and k + 1 when two), weight w; r0 the ship's position."""
+    n_l, n_o = len(ts), len(rows)
+    out = np.zeros(n_l, np.bool_)
+    ra_ = np.empty(3)
+    los = np.empty(3)
+    for l in range(n_l):
+        for i in range(3):
+            ra_[i] = r0[l, i] + (m[l, i, 0] * ARRAY_KM_[0] + m[l, i, 1] * ARRAY_KM_[1] + m[l, i, 2] * ARRAY_KM_[2])
+        for o in range(n_o):
+            b = rows[o]
+            if not (ts[l] >= t_app[b] - 1e-9) or (ts[l] >= t_imp[b] - 1e-9):
+                continue
+            for i in range(3):
+                if two:
+                    rv = (1.0 - w[l]) * r_km[k[l], b, i] + w[l] * r_km[k[l] + 1, b, i]
+                else:
+                    rv = r_km[0, b, i]
+                los[i] = rv - ra_[i]
+            rng = math.sqrt(los[0] * los[0] + los[1] * los[1] + los[2] * los[2])
+            if not (math.isfinite(rng) and rng > 0.0):
+                continue
+            c = 0.0
+            for j in range(3):
+                dj = (los[0] / rng) * m[l, 0, j] + (los[1] / rng) * m[l, 1, j] + (los[2] / rng) * m[l, 2, j]
+                c += dj * d_c[l, j]
+            cone = cone0[l] + math.atan(pos_km / rng)
+            if c >= math.cos(min(cone, math.pi)):
+                out[l] = True
+                break
+    return out
 
 
 @lru_cache(maxsize=256)
@@ -243,6 +285,23 @@ class Oracle:
         rows = rows[live]
         if len(rows) == 0:
             return np.zeros(n, bool)
+        m = self._ship_m_many(ts)                                                     # (n_l, 3, 3)
+        if CAND_KERNEL:                                          # (one compiled pass, no (n_l, n_o, 3) temporaries)
+            two = len(tl) > 1
+            if two:
+                k = np.clip(np.searchsorted(tl, ts, side="right") - 1, 0, len(tl) - 2)
+                w = (ts - tl[k]) / (tl[k + 1] - tl[k])
+                r0 = (1.0 - w[:, None]) * tr.r_km[k, 0] + w[:, None] * tr.r_km[k + 1, 0]
+            else:
+                k = np.zeros(n, np.int64)
+                w = np.zeros(n)
+                r0 = np.broadcast_to(tr.r_km[0, 0], (n, 3))
+            cone0 = np.radians(CONE_HPBW * np.asarray(hpbw_deg, float) * PREFILTER_MARGIN + PREFILTER_ABS_DEG)
+            return _cand_kernel(np.ascontiguousarray(tr.r_km, dtype=np.float64), k.astype(np.int64), w, two,
+                                rows.astype(np.int64), np.ascontiguousarray(tr.t_appear_s, dtype=np.float64),
+                                np.ascontiguousarray(tr.t_impact_s, dtype=np.float64), np.ascontiguousarray(ts, dtype=np.float64),
+                                np.ascontiguousarray(r0, dtype=np.float64), np.ascontiguousarray(m, dtype=np.float64),
+                                np.ascontiguousarray(np.asarray(d_c, float)), cone0, PREFILTER_POS_KM)
         if len(tl) > 1:
             k = np.clip(np.searchsorted(tl, ts, side="right") - 1, 0, len(tl) - 2)
             w = ((ts - tl[k]) / (tl[k + 1] - tl[k]))[:, None, None]
@@ -252,7 +311,6 @@ class Oracle:
             r = np.broadcast_to(tr.r_km[0][rows], (len(ts), len(rows), 3))
             r0 = np.broadcast_to(tr.r_km[0, 0], (len(ts), 3))
         ex = (ts[:, None] >= tr.t_appear_s[rows][None, :] - 1e-9) & ~(ts[:, None] >= tr.t_impact_s[rows][None, :] - 1e-9)
-        m = self._ship_m_many(ts)                                                     # (n_l, 3, 3)
         ra = r0 + np.einsum("lij,j->li", m, geo.ARRAY_KM)
         los = r - ra[:, None, :]
         rng = np.linalg.norm(los, axis=2)
@@ -281,16 +339,17 @@ class Oracle:
         e = e_tx - (e_tx @ to_radar) * to_radar                     # the field normal to the line of sight
         e /= np.linalg.norm(e)
         if self.files[j]:
-            el, az, psi = rt.aspect(mb[None], to_radar[None], e[None])
             tab = rt.table(self.files[j])
-            mean = float(tab.dbsm(lk.band, float(lk.freq_ghz), el, az, psi)[0]) + float(self.offs[j])
+            # (19 December 2026, performance: aspect, dbsm and spread_db in one compiled pass, the same values to the bit)
+            db, sp = tab.scalar(lk.band, float(lk.freq_ghz), mb, to_radar, e)
+            mean = float(db) + float(self.offs[j])
             if self.rng is None:
                 return mean
-            s = float(tab.spread_db(lk.band, float(lk.freq_ghz), el, az, psi)[0]) * LN10_10
+            s = float(sp) * LN10_10
             return mean + (s * float(self.rng.standard_normal()) - 0.5 * s * s) / LN10_10 if s > 0.0 else mean
         a = math.degrees(math.acos(max(-1.0, min(1.0, float(mb[:, 2] @ to_radar)))))
         tab = _class_table(self.cls[j], self.ov[j], round(float(lk.freq_ghz), 4))
-        mean = float(np.interp(a, np.arange(len(tab), dtype=float), tab)) + float(self.offs[j])
+        mean = float(rt.interp_unit(tab, a)) + float(self.offs[j])
         if self.rng is None:
             return mean
         k = _class_shape(self.cls[j], self.ov[j], round(float(lk.freq_ghz), 4))
