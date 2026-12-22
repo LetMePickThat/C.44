@@ -18,6 +18,9 @@ written to <work file>.player_perf.txt (overwritten at each opening of the playe
   view.pace_box    the pace badge and the counters / drift box (M4, M17, M18)
   view.render      the VTK render of the window (GPU commands issued and waited for), from its start / end events
   view.gap         the event loop between two frames (Qt, the mouse, the paint)
+  view.pump        the engine's messages read (RadarLayer._pump, between two frames too); view.grow the shared truth
+                   record's growth taken (the Player's window, every display_refresh_ms)
+  view.repeat      a frame not drawn again (no new turn of the engine, the same instant: repeat_frame_max_s)
 with the frames per second, x asked, x achieved and the scenario time advanced per wall second.
 
 Switched by tool.display.perf_log (radar_system.toml): off, new_log() gives None, every Timed section is then a no-op

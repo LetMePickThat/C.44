@@ -384,9 +384,11 @@ class ReuseMeter:
         while self._ev and self._ev[0][7] <= t1 - 2.0 * self.window_s:
             self._ev.popleft()
 
-    def loads(self, t: float) -> Tuple[Dict[int, Dict[str, float]], Dict[str, Dict[int, Dict[str, float]]], float]:
+    def loads(self, t: float, volumes: bool = True
+              ) -> Tuple[Dict[int, Dict[str, float]], Dict[str, Dict[int, Dict[str, float]]], float]:
         """(per face {resource: utilisation}, per search volume {face: {resource: its part per unit of g}}, span s)
-        over the window (t - reuse_window_s, t]."""
+        over the window (t - reuse_window_s, t]. volumes False (performance, 22 December 2026): the per-volume part
+        left empty, the rest the same (the re-plan check of every tick reads the faces' totals only)."""
         from radar.plan import compute as cp
         lo = float(t) - self.window_s
         parts = [(ts, f, b, d, c, s, ge) for ts, f, b, d, c, s, ge, _t1 in self._ev]
@@ -428,8 +430,9 @@ class ReuseMeter:
         tot = acc(np.ones(len(f), bool), np.ones(len(f)))
         is_s = np.array([x is not None for x in sid.tolist()], bool)
         self._played = acc(is_s, np.ones(len(f)))          # (the search part as played: the other part = tot - it)
-        for v in sorted({x for x in sid.tolist() if x is not None}):
-            vol[v] = acc(sid == v, 1.0 / ge)
+        if volumes:
+            for v in sorted({x for x in sid.tolist() if x is not None}):
+                vol[v] = acc(sid == v, 1.0 / ge)
         return tot, vol, span
 
     def g(self, t: float, res: dict, mission: dict) -> Dict[str, float]:

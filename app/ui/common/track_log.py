@@ -37,6 +37,22 @@ those, the ones also within GATE_SIGMA range sigmas; of dets_gate, what became o
 "others" lists their numbers), known (a plot known: job -2, not confirmed again), to_confirm (sent to a confirmation),
 none (job -1 and no track at the loss: no confirmation, a direction no face observes, or not decided yet). dets_gate = 0: the radar saw nothing at the track's place (no S detection
 at all), the cause is upstream of the association.
+CHG lines (user, 20 December 2026: why does a Ku track become a TWS one, and what precedes a Ku loss?): every level and mode
+change the tracker makes (events "level" and "mode"), one comment line "#CHG", in the order of the events:
+  #CHG | t_s | track | kind (level / mode) | from | to | score | the track's mode after the change
+for a level change `score` is the CMS's threat score that gave it. LOSSK lines: for every Ku "lost" (angular uncertainty),
+one comment line "#LOSSK" read from the tracker's coast list and the last snapshot:
+  #LOSSK | t_s | track | volume | level | idle_s | updates | misses | since_manoeuvre_s | sa_kmps2 | sigma_deg | snap_age_s | since_level_s | level_change
+idle_s: time since the last association / Ku update (t_assoc); misses: consecutive missed Ku updates counted by the tracker;
+since_manoeuvre_s: time since a manoeuvre was detected (the process noise is raised for MANOEUVRE_HOLD_S after it);
+sigma_deg: the angular sigma of the last snapshot before the loss (snap_age_s old); since_level_s / level_change: the last
+level change of the track ("from>to").
+CLS lines (user, 20 December 2026: RV and decoy are often confused; the scenario holds no decoy): every
+tool.display.track_log_cls_period_s of scenario time, one "#CLS" comment line per live track, and one when the track ends
+(from its last snapshot, tag "end"):
+  #CLS | t_s | track | tag (live / end) | identity | ort | level | updates | top class | p_top | probabilities (NAME=p ...) |
+  rcs_s mean sd n | rcs_ku mean sd n | speed_kmps
+the probabilities and the RCS statistics are the ones the CMS classified with (snapshot "class_probs" and "char").
 Switched with the Player's perf log (tool.display.perf_log): off, nothing is written. Read by tools/track_loss_diag.py.
 """
 from __future__ import annotations
@@ -51,6 +67,7 @@ from infra.params import P
 
 ENABLED = bool(P.get("tool.display.perf_log"))
 LOAD_PERIOD_S = float(P.get("tool.display.track_log_load_period_s"))
+CLS_PERIOD_S = float(P.get("tool.display.track_log_cls_period_s"))
 DET_KEEP_S = float(P.get("tool.display.track_log_det_keep_s"))
 HIST_DT_S = float(P.get("tool.display.track_log_hist_dt_s"))
 GATE_SIGMA = float(P.get("tool.loop.track_gate_sigma"))
@@ -76,6 +93,14 @@ class TrackLog:
         self._dets: collections.deque = collections.deque()    # (t, range km, direction, S beamwidth, the detection)
         self._hist: Dict[int, collections.deque] = {}          # track -> (t, r km, v km/s, angle sigma deg, range sigma km)
         self._tws: Dict[int, tuple] = {}                       # track -> (t it entered TWS, what it came from)
+        self._chg: list = []                                   # the level / mode changes not written yet
+        self._cls_k = -1                                       # the CLS period last written (index)
+        self._f.write("# #CLS | t_s | track | tag | identity | ort | level | updates | top | p_top | probabilities | "
+                      "rcs_s mean sd n | rcs_ku mean sd n | speed_kmps\n")
+        self._lvl: Dict[int, tuple] = {}                       # track -> (t, from, to) of its last level change
+        self._f.write("# #CHG | t_s | track | kind | from | to | score | mode after\n")
+        self._f.write("# #LOSSK | t_s | track | volume | level | idle_s | updates | misses | since_manoeuvre_s | sa_kmps2 | "
+                      "sigma_deg | snap_age_s | since_level_s | level_change\n")
 
     def _keep_dets(self, st) -> None:
         """The S detections of one step (never raises)."""
@@ -147,6 +172,8 @@ class TrackLog:
         ev = str(e.get("event"))
         if ev in ("opened", "re-acquired", "lost", "dropped"):
             self._pend.append(dict(e))
+        if ev in ("level", "mode"):
+            self._chg.append(dict(e))
         if ev in ("opened", "re-acquired", "mode"):     # (the instant a track enters TWS, for the #LOSSX line)
             tid = int(e["track"])
             if str(e.get("mode")) == "tws":
@@ -212,6 +239,31 @@ class TrackLog:
                       f"{kind['other']} | {kind['known']} | {kind['conf']} | {kind['none']} | "
                       f"{','.join('T' + str(o) for o in sorted(set(others))[:6])}\n")
 
+    def _cls(self, t: float, tid: int, d: dict, tag: str) -> None:
+        """One #CLS line of a track from its snapshot row d."""
+        pr = d.get("class_probs") or {}
+        top = max(pr, key=pr.get) if pr else "-"
+        ch = d.get("char") or {}
+        stat = lambda k: " ".join("-" if v is None else f"{float(v):.2f}" for v in (ch.get(k) or (None, None, 0)))
+        sp = ch.get("speed_kmps")
+        self._f.write(f"#CLS | {t:.3f} | {tid} | {tag} | {d.get('identity', '')} | {int(bool(d.get('ort')))} | "
+                      f"{d.get('level', '')} | {d.get('updates', '')} | {top} | {pr.get(top, math.nan):.3f} | "
+                      f"{' '.join(f'{k}={v:.3f}' for k, v in sorted(pr.items()))} | {stat('rcs_s')} | {stat('rcs_ku')} | "
+                      f"{'-' if sp is None else format(float(sp), '.3f')}\n")
+
+    def _lossk(self, te: float, tid: int, tr) -> None:
+        """The #LOSSK line of a Ku track lost at te (tr: the track kept in the coast list, or None)."""
+        d = self._live.get(tid) or {}
+        t_as = float(getattr(tr, "t_assoc", math.nan)) if tr is not None else math.nan
+        t_man = float(getattr(tr, "t_man", -math.inf)) if tr is not None else -math.inf
+        lv = self._lvl.get(tid)
+        snap_age = te - float(d["t_s"]) if "t_s" in d else math.nan
+        self._f.write(f"#LOSSK | {te:.3f} | {tid} | {getattr(tr, 'sid', '')} | {d.get('level', getattr(tr, 'level', ''))} | "
+                      f"{(te - t_as) if math.isfinite(t_as) else float('nan'):.1f} | {getattr(tr, 'n_upd', '')} | "
+                      f"{getattr(tr, 'misses', '')} | {(te - t_man) if math.isfinite(t_man) else float('inf'):.1f} | "
+                      f"{getattr(tr, 'sa_kmps2', math.nan):.3g} | {float(d.get('sigma_deg', math.nan)):.4f} | {snap_age:.2f} | "
+                      f"{(te - lv[0]) if lv else float('nan'):.1f} | {('%s>%s' % (lv[1], lv[2])) if lv else '-'}\n")
+
     def _line(self, t: float, tid: int, ev: str, d: Optional[dict], why: str = "", nn=("-", "-", "-"),
               extra: Optional[dict] = None) -> None:
         d = d or extra or {}
@@ -229,8 +281,22 @@ class TrackLog:
             self._dets.clear()
             self._hist.clear()
             self._tws.clear()
+            self._chg.clear()
+            self._lvl.clear()
+            self._cls_k = -1
         self._t = t
         now = {int(d["track"]): d for d in tracks}
+        for e in self._chg:
+            tid, te, kind = int(e["track"]), float(e["t_s"]), str(e["event"])
+            prev = e.get("previous", "")
+            if kind == "level":
+                new = e.get("level", "")
+                self._lvl[tid] = (te, prev, new)
+                self._f.write(f"#CHG | {te:.3f} | {tid} | level | {prev} | {new} | {float(e.get('score', math.nan)):.3f} | "
+                              f"{e.get('mode', '')}\n")
+            else:
+                self._f.write(f"#CHG | {te:.3f} | {tid} | mode | {prev} | {e.get('mode', '')} | | {e.get('mode', '')}\n")
+        self._chg.clear()
         for e in self._pend:
             tid, ev, te = int(e["track"]), str(e["event"]), float(e["t_s"])
             why = str(e.get("why", ""))
@@ -238,10 +304,18 @@ class TrackLog:
                 why = f"{why} (merged into T{e['merged_into']})".strip()
             if ev in ("lost", "dropped"):
                 d = self._live.get(tid)
-                self._line(te, tid, ev, d, why, self._nearest(tid, d, self._live), extra=e)
-                if ev == "lost" and str(e.get("mode", (d or {}).get("mode", ""))) == "tws":
+                if d is not None:
                     try:
-                        self._lossx(te, tid, e, (coast or {}).get(tid))
+                        self._cls(te, tid, d, "end")
+                    except Exception:
+                        pass
+                self._line(te, tid, ev, d, why, self._nearest(tid, d, self._live), extra=e)
+                if ev == "lost":
+                    try:
+                        if str(e.get("mode", (d or {}).get("mode", ""))) == "tws":
+                            self._lossx(te, tid, e, (coast or {}).get(tid))
+                        else:
+                            self._lossk(te, tid, (coast or {}).get(tid))
                     except Exception:
                         pass
             else:
@@ -263,6 +337,14 @@ class TrackLog:
             if old is not None and str(old.get("identity")) != str(d.get("identity")):
                 self._line(t, tid, "identity", d, f"{old.get('identity')} -> {d.get('identity')}")
         self._live = now
+        k = int(math.floor(t / CLS_PERIOD_S + 1e-9))
+        if k != self._cls_k and CLS_PERIOD_S > 0.0:
+            self._cls_k = k
+            for tid, d in sorted(now.items()):
+                try:
+                    self._cls(t, tid, d, "live")
+                except Exception:
+                    pass
         self._f.flush()
 
     def close(self) -> None:

@@ -168,6 +168,8 @@ RADAR_BOX_PERIOD_S = float(P.get("tool.display.sim.radar_box_period_s"))   # M17
 PLAYED_REFRESH_S = float(P.get("tool.display.sim.played_refresh_s"))      # the volumes' revisit played read this often
 PLAY_HEAVY_S = float(P.get("tool.display.pmiss_play_heavy_s"))   # light playback: the volumes rebuilt at most this often (as scene_view)
 MIN_IDLE_MS = int(P.get("tool.display.sim.min_idle_ms"))   # event-loop time kept between two frames (mouse live, playing)
+REPEAT_FRAME_MAX_S = float(P.get("tool.display.sim.repeat_frame_max_s"))   # a frame equal to the last not drawn again, up to this long
+AUTO_RENDER_HZ = float(P.get("tool.display.sim.auto_render_hz"))   # pyvistaqt's own render timer (0: off)
 SIDEREAL_MONTH_S = 27.321661 * 86400.0            # the Moon's orbit drawn over one sidereal month
 SIDEREAL_YEAR_S = 365.256363 * 86400.0            # the Earth's orbit around the Sun drawn over one sidereal year
 # a celestial body selected shows its orbit and those of the bodies orbiting it (user, 29 October 2026; not for the

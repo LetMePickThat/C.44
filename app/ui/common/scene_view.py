@@ -73,6 +73,7 @@ FACE_OUTLINE_COLOR = _tk.VIEW_MUTED   # the zones' outlines, light on the black 
 SCN = "scn_"                     # the linked scenario's actors (pass S2)
 PLAY_SPEEDS = tuple(int(x) for x in P.get("tool.display.pmiss_play_speeds"))   # the playback's speeds (as the
 #   Scenario Editor's first ones)
+_AUTO_RENDER_HZ = float(P.get("tool.display.sim.auto_render_hz"))   # pyvistaqt's own render timer (0: off), as sim_view
 PLAY_HEAVY_S = float(P.get("tool.display.pmiss_play_heavy_s"))   # light playback (user, 10 November 2026): the volumes,
 #   the gauge and the live load rebuilt at most this often while playing (D), at once on pause; never during a slider
 #   drag (on release); the Player's volumes too (sim_view)
@@ -542,7 +543,7 @@ class SceneView(QWidget):
         self.display_bar.sky_changed.connect(self._sync_global_options)
         self.display_bar.global_changed.connect(self._on_global)
         self.display_bar.gauge_changed.connect(self._on_gauge)
-        self.plotter = QtInteractor(self)
+        self.plotter = QtInteractor(self, auto_update=_AUTO_RENDER_HZ if _AUTO_RENDER_HZ > 0.0 else False)
         self._hub = cu.render_hub(self.plotter)        # the one place that renders, the callbacks before a render
         self.plotter.setMinimumWidth(500)
         v3.keep_scale_on_resize(self.plotter)          # (user, 13 November 2026: the zoom kept on a resize)

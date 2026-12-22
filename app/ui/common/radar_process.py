@@ -218,6 +218,11 @@ class _Drift(threading.Thread):
 
     def run(self) -> None:
         last_t = None
+        try:                                         # (performance, 22 December 2026: this thread's sky sums on one
+            import numba                             #  thread -- numba's setting is per thread; each direction's sum
+            numba.set_num_threads(1)                 #  is its own, the same bits -- so that a value shown once a
+        except Exception:  # noqa: BLE001            #  second does not wake the whole pool, which then spins)
+            pass
         while not self._stop.is_set():
             t = float(self.clock.t)
             if t != last_t:
@@ -540,6 +545,10 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
             _timed(replanner, "check", "engine.plan_check")
             _timed(replanner, "ready", "engine.plan_ready")
     last_rec = None
+    # (performance, 22 December 2026, the play's start) True while nothing was played nor changed since the engine
+    # and its start plan were built at clock.t: a seek to that same instant (the display sends one at "ready") would
+    # rebuild the same engine and compute the same start plan a second time; it is then not carried out
+    untouched = True
     check_wall = time.perf_counter()
     try:
         while True:
@@ -578,7 +587,12 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                     clock.set_speed(cmd["speed"])
                     if setup.model == "realtime":    # (RT-6: the rate cap counts with the speed asked)
                         replanner.speed = float(clock.speed)
-                if "seek" in cmd:
+                if "seek" in cmd and untouched and abs(float(cmd["seek"]) - float(clock.t)) < 1e-9:
+                    rv_dirty[0] = None               # (the engine is already the one a seek to this instant builds:
+                    trk_enc.reset()                  #  only the display's side of a seek)
+                    t_sent = float(clock.t)
+                    player.drain_export()
+                elif "seek" in cmd:
                     if world is not None:
                         # (audit 5 C1: the feed's picture reset FIRST (player.restart), the streams recomputed
                         #  after with the fresh picture: otherwise the workers refill [t0, t0 + lead] with the
@@ -596,6 +610,8 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                         replanner.reset()            # (P6: the plan in progress dropped, t_nav's until the next)
                     t_sent = float(clock.t)
                     player.drain_export()
+                if cmd.get("classify") or cmd.get("live") or "datalink" in cmd:
+                    untouched = False
                 for tid, val, what in cmd.get("classify", ()):    # (MANUAL-ID / MANUAL-CHAR: applied and recorded
                     if what == "characterise":                        # at the engine's instant)
                         player.characterise(tid, val)
@@ -617,6 +633,7 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                 elif cmd.get("play") is False:
                     clock.pause()
                 if clock.playing:
+                    untouched = False
                     with Timed(ev, "engine.tick"):
                         clock.tick()
                     if replanner is not None:        # P6: the next plan launched / swapped in
@@ -703,7 +720,8 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                 send("turn", data)
             if clock.playing:
                 w = time.perf_counter()
-                time.sleep(max(0.001, frame - (w - t_turn)))
+                left = frame - (w - t_turn)               # (performance, 22 December 2026: a turn that used its whole
+                time.sleep(left if left > 0.001 else 0.0)   # frame only yields to the other threads, no 1 ms wait)
                 if ev is not None:
                     ev.add("engine.sleep", time.perf_counter() - w, 0.0)
             else:

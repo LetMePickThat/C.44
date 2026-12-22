@@ -64,6 +64,9 @@ P_MIN = float(P.get("threat.p_min"))
 CLASS_FLOOR = float(P.get("cms.class_floor"))
 MEAS_SD_DB = float(P.get("cms.class_meas_sd_db"))
 CLASS_EPS = float(P.get("cms.class_eps"))
+RV_CLASS = {"S": float(P.get("cms.class_rv_s_dbsm")), "Ku": float(P.get("cms.class_rv_ku_dbsm")),
+            "sd": float(P.get("cms.class_rv_sd_db")),
+            "fluct": {"S": float(P.get("cms.class_rv_fluct_s_db")), "Ku": float(P.get("cms.class_rv_fluct_ku_db"))}}
 SEP_KM = float(P.get("cms.sep_km"))
 CLASS_EXCLUDED = frozenset(str(c) for c in P.get("cms.class_excluded"))   # (ST: a test object, user 13 Dec)
 SEP_WINDOW_S = float(P.get("cms.sep_window_s"))
@@ -127,6 +130,10 @@ def class_library() -> List[ClassModel]:
         asp = np.asarray(t.aspect_rcs_db, float)
         a_mean, a_sd = (float(asp.mean()), float(asp.std())) if asp.size else (0.0, 0.0)
         rk = t.rcs_ku_m2 if t.rcs_ku_m2 is not None else t.rcs_m2
+        if name == "RV":                            # (user, 20 December 2026: a guided RV shows its nose, FR_truth; the
+            out.append(ClassModel(name, {"S": RV_CLASS["S"], "Ku": RV_CLASS["Ku"]}, RV_CLASS["sd"],   # radar model's
+                                  dict(RV_CLASS["fluct"]), float(t.accel_max_mps2) > 0.0, 1e-3 * float(t.v_close_mps)))
+            continue                                # RV, aspect-averaged, is kept for the radar's own use)
         out.append(ClassModel(name, {"S": 10.0 * math.log10(t.rcs_m2) + a_mean, "Ku": 10.0 * math.log10(rk) + a_mean},
                               math.hypot(float(t.rcs_spread_db), a_sd),
                               {"S": FLUCT_SD_DB.get(str(t.fluct_s), 5.57), "Ku": FLUCT_SD_DB.get(str(t.fluct_ku), 5.57)},
@@ -208,6 +215,7 @@ class ProvisionalCMS:
 
     def __init__(self) -> None:
         self.low_since: Dict[int, Optional[float]] = {}
+        self.down_since: Dict[int, float] = {}          # (hold_down_s) track -> the instant its level first asked to go down
         self.manoeuvred: Dict[int, bool] = {}            # (G2) a manoeuvre once seen stays seen
         self.t_sep: Dict[int, float] = {}                # (G3) the instant of a track's separation event
         self.seen: set = set()
@@ -359,6 +367,15 @@ class ProvisionalCMS:
             thr = th.score(tv)
             prev = min(int(rp.level), th.n_levels() - 1)
             lev = th.level_of(thr.score, prev)
+            hd = float(P.get("threat.hold_down_s"))
+            if lev < prev and hd > 0.0:                  # (hold_down_s) down only once the lower level has held this long
+                since = self.down_since.setdefault(rp.tid, t_s)
+                if t_s - since < hd:
+                    lev = prev
+                else:
+                    self.down_since.pop(rp.tid, None)
+            else:
+                self.down_since.pop(rp.tid, None)
             if lev == th.n_levels() - 1 and th.max_level() > lev and self._l10(rp, thr, probs):
                 lev = th.max_level()
             ls = th.low_since(self.low_since.get(rp.tid), t_s, thr.score)
@@ -374,6 +391,8 @@ class ProvisionalCMS:
         live |= set(getattr(self, "held", ()))          # (TM-1, D10) a lost track kept by the radar: its memory kept
         for tid in [k for k in self.low_since if k not in live]:
             del self.low_since[tid]
+        for tid in [k for k in self.down_since if k not in live]:
+            del self.down_since[tid]
         # (MANUAL-ID / MANUAL-CHAR: a dropped track, neither reported nor held, loses its manual identity and class)
         for d in (self.manoeuvred, self.t_sep, self.sep_mates, getattr(self, "manual", {}), getattr(self, "own", {}),
                   getattr(self, "manual_class", {}), getattr(self, "own_probs", {})):

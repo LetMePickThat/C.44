@@ -2669,9 +2669,8 @@ def _best_plan(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: O
             by_f.setdefault(f, []).append(sp)
         pgr.phase_now(phase_name, 0, len(by_f))       # (progress of the exact calculation, P2: one event per batch)
         if _freq_parallel_ok(len(by_f)):
-            ex = _executor()
-            futs = [ex.submit(_freq_task, sec, sph.window[0], sph.window[1], f_, sky, tuple(v))
-                    for f_, v in by_f.items()]
+            futs = [submit_sticky((sec["id"], float(f_)), _freq_task, sec, sph.window[0], sph.window[1], f_, sky,
+                                  tuple(v)) for f_, v in by_f.items()]
             for k_done, _ in enumerate(_completed_or_cancel(futs), 1):   # (Cancel polled while waiting)
                 pgr.phase_now(phase_name, k_done, len(by_f))
             out = [f_.result() for f_ in futs]
@@ -3278,6 +3277,53 @@ def _executor() -> ProcessPoolExecutor:
         return _EXECUTOR
 
 
+# (performance, 22 December 2026) the tasks of one (volume, frequency) always sent to the same worker process: a pool
+# hands each task to whichever worker is free, whose caches (the Ku look spaces of tracking._SPACES, the laws) were
+# built for other volumes, so that a budget asked again at each assembly was computed cold again (mission_synthetic_
+# mix: 8 to 12 s cold, 0.5 to 1 s warm). Same function, same arguments: the same results.
+STICKY_WORKERS = int(P.get(_T + "sticky_workers"))
+_STICKY: List[Optional[ProcessPoolExecutor]] = []
+_STICKY_OF: Dict[tuple, int] = {}
+
+
+def submit_sticky(key, fn, *args):
+    """fn(*args) submitted to the worker process of key (a new key takes the process holding the fewest keys); the
+    shared pool when tool.optimizer.sticky_workers is 0."""
+    n = min(STICKY_WORKERS, MAX_WORKERS)
+    if n <= 0:
+        return _executor().submit(fn, *args)
+    for attempt in (0, 1):
+        with _CACHE_LOCK:
+            while len(_STICKY) < n:
+                _STICKY.append(None)
+            k = _STICKY_OF.get(key)
+            if k is None or k >= n:
+                held = [0] * n
+                for v in _STICKY_OF.values():
+                    if v < n:
+                        held[v] += 1
+                k = _STICKY_OF[key] = held.index(min(held))
+            ex = _STICKY[k]
+            if ex is None:
+                ex = _STICKY[k] = ProcessPoolExecutor(max_workers=1, initializer=_mark_pool_worker)
+        try:
+            return ex.submit(fn, *args)
+        except BrokenProcessPool:                     # (its worker died: a fresh one, once)
+            with _CACHE_LOCK:
+                if _STICKY[k] is ex:
+                    _STICKY[k] = None
+            if attempt:
+                raise
+
+
+def _sticky_release() -> None:
+    with _CACHE_LOCK:
+        pools, _STICKY[:] = [x for x in _STICKY if x is not None], []
+        _STICKY_OF.clear()
+    for x in pools:
+        x.shutdown(wait=True)
+
+
 def release_memory() -> None:
     """Stop the worker processes and empty this process's calculation caches (T3, 25 October 2026): a long process
     running mission after mission (the test bench) otherwise keeps every worker's caches alive; the next run starts
@@ -3286,6 +3332,7 @@ def release_memory() -> None:
     if _EXECUTOR is not None:
         _EXECUTOR.shutdown(wait=True)
         _EXECUTOR = None
+    _sticky_release()
     from radar.track import tracking
     for fn in (_parts_cached, _base_cached, detection._required_snr_db, detection._mean_curve_cached,
                rm.position_losses, rm._pol_glrt_loss_db, _processing_wt, _dwell_cost):

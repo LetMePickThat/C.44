@@ -4,11 +4,13 @@ description: "things the user asked to be reminded of at the START of the next s
 metadata:
   node_type: memory
   type: project
-  modified: 2026-12-18T23:45:00.000Z
+  modified: 2026-12-22T15:00:00.000Z
   originSessionId: 6d31a41f-6588-4cd2-9c38-a4d41843559e
 ---
 
 At the start of the next session, remind the user (in French) of:
+
+**22 Dec 2026, OPTIMISATION PASS (tracker: Documentation/studies/Optimisation_pass.md)**: committed together with the 20 Dec work (V6.72.0 / V6.73.0), on the user's "c, p". OWED: (1) on-screen check of the Player: display options changed while playing, the view paused, the start (tool.display.sim.repeat_frame_max_s 0.25, auto_render_hz 0: if a part of the view freezes, set auto_render_hz back to 5); (2) [D] parameters to validate: sim.stream.parallel_kernels false, tool.process.omp_wait_policy "", tool.optimizer.sticky_workers 16 (memory of the extra processes not measured), sim.third_body_min_accel_mps2 0 (off), sim.third_body_extent_km; (3) the full suite (every cached case invalidated); (4) 3 failing tests of test_track come from the 20 Dec work alone (a second track opened at 21.95 s; they pass on 172e029): test_target_tracked_within_its_sigmas_and_engines_equal, test_datalink_messages_played_equal_headless, test_ship_turn_keeps_track_and_velocity; test_every_parameter_is_read_by_the_code fails on seven keys (six already on 172e029, plus threat.hold_down_s). Measures to keep in mind: cProfile misleads on the exact calculation (use wall timers); numba runs on OpenMP here, whose threads spin after each parallel call; pace figures are noisy, compare CPU seconds per thread. Next gains, equal to the bit: truth _rv_control and _thrust_attitude, Oracle.look.
 
 **19 Dec 2026, FIRST LAUNCH OF THE DAY: PROPOSE THE FULL TEST SUITE TO RE-FREEZE** (user, 18 Dec 2026): MODEL_VERSION 6.71.1 (6218634) and 6.71.0 (e23cec7) only had targeted tests (14 + the 6.71.0 ones, all passed); every cached case is invalidated (~70 min, tests/testbench.code_fingerprint) and the frozen values are not re-frozen. At the first launch of the session, propose (do not start) the full suite, saying what it invalidates and its duration; N3 is on the user's call, once a day at most, one run at a time, state from app/tests/.progress.txt.
 

@@ -112,6 +112,15 @@ class Navigation:
             return None
         return geo.ship_m_many(self.truth, np.asarray(ts, float))
 
+    def states(self, ts: np.ndarray):
+        """many()'s position and velocity alone: (r km (n, 3), v km/s (n, 3)) of the messages stamped ts (None with
+        navigation errors, as many). The same values to the bit, without the attitude nobody reads there (22 December
+        2026, performance: the tracker's ship state for the data link, one instant at a time)."""
+        if self.errors:
+            return None
+        r, v = geo.ship_states_many(self.truth, np.asarray(ts, float))
+        return r + self.dr_km, v + self.dv_kms
+
     def message(self, t: float, label: Optional[str] = None) -> dict:
         """A navigation message in the format of radar/rf/frames.py (+ w_ship_dps)."""
         m, w, r, v = self.state(t)

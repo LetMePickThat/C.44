@@ -2,7 +2,7 @@
 real-time model's live updates timed, the engine's waits and the threads sampled from inside the engine process.
 
     python tools/rt_play_probe.py scenarios/TEST_MOON_BASIC.json [--speed 10] [--play 40] [--out probe_dir]
-                                  [--thread] [--timers [--time module:function ...]] [--capture module:function] [--set key=value ...]
+                                  [--seek] [--thread] [--timers [--time module:function ...]] [--capture module:function] [--set key=value ...]
 
 The scenario is copied into the output folder first (the Player's caches are written beside the work file, never
 beside the mission). --thread: the live updates computed in a thread of the engine process (tool.display.rt.
@@ -199,6 +199,7 @@ def main(argv) -> int:
     ap.add_argument("--time", action="append", default=[], help="module:function (or Class.method) timed too")
     ap.add_argument("--capture", default="", help="module:function whose first calls' arguments are pickled")
     ap.add_argument("--prepare-timeout", type=float, default=900.0)
+    ap.add_argument("--seek", action="store_true", help="a seek to the start instant sent at ready, as the display does")
     a = ap.parse_args(argv)
     os.makedirs(a.out, exist_ok=True)
     for f in ("go", "engine.txt"):
@@ -236,6 +237,19 @@ def main(argv) -> int:
             rep.append(f"progress {time.time() - t0:6.1f} s  {m[2]:6.3f}  {m[1]}")
     rep.append(f"ready in {time.time() - t0:.1f} s, model {info.get('model')}")
     print(f"step 2/3 ready in {time.time() - t0:.1f} s; playing {a.play:g} s at x{a.speed:g}", flush=True)
+    if a.seek:                                       # (the display's seek at "ready": its wall time, to its turn)
+        ws = time.time()
+        cq.put(("seek", 0.0, 1))
+        while True:
+            m = oq.get(timeout=a.prepare_timeout)
+            if m[0] in ("failed", "error"):
+                print("FAILED", m[1], flush=True)
+                p.terminate()
+                return 1
+            if m[0] == "turn" and m[1].get("seq") == 1:
+                break
+        rep.append(f"seek at ready answered in {time.time() - ws:.1f} s")
+        print(f"  seek at ready answered in {time.time() - ws:.1f} s", flush=True)
     open(os.path.join(a.out, "go"), "w").close()
     cq.put(("play",))
     w0 = last = time.time()

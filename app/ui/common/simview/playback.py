@@ -14,7 +14,7 @@ from infra.params import P
 from ui.common import controls as uc
 from ui.common.player_perf import Timed
 from truth import scenario as scn
-from ui.common.simview.constants import ALERT_COLOR, FPS, MIN_IDLE_MS, PLAY_HEAVY_S
+from ui.common.simview.constants import ALERT_COLOR, FPS, MIN_IDLE_MS, PLAY_HEAVY_S, REPEAT_FRAME_MAX_S
 
 
 class PlaybackMixin:
@@ -235,6 +235,18 @@ class PlaybackMixin:
             t = self.duration()
             if self._run_complete():
                 self.toggle_play()
+        if active and REPEAT_FRAME_MAX_S > 0.0:       # (performance, 22 December 2026: the engine sent nothing new
+            key = (getattr(self.radar, "turns", None), float(t), bool(self._playing))   # and the instant is the same:
+            last = self.__dict__.get("_frame_key")    # the frame would be the last one again, with its render)
+            if key[0] is not None and last is not None and key == last[0] and now - last[1] < REPEAT_FRAME_MAX_S:
+                if log is not None:
+                    log.add("view.repeat", time.perf_counter() - now, time.thread_time() - c0)
+                    self._tick_end = time.perf_counter()
+                if self._playing:
+                    spent_ms = 1000.0 * (time.perf_counter() - now)
+                    self.timer.start(int(max(MIN_IDLE_MS, 1000.0 / max(FPS, 1) - spent_ms)))
+                return
+            self._frame_key = (key, now)
         with Timed(log, "view.set_time"):
             self.set_time(t)
         # light playback in the player (R5m-e, user 10 December 2026: the rule of the RMP, scene_view.PLAY_HEAVY_S):

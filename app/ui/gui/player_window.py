@@ -341,7 +341,13 @@ class PlayerWindow(QMainWindow):
         self.live.set_lines(self.view.radar.live_lines)   # (RTT-5a3: the scenario's own from the start)
 
     def _grow_truth(self) -> None:
-        """RTT-4: the shared record's views renewed when it grew, was rewritten (seek back) or its lists changed."""
+        """RTT-4: the shared record's views renewed when it grew, was rewritten (seek back) or its lists changed
+        (timed as view.grow: 22 December 2026, the part of the display's time no section covered)."""
+        from ui.common.player_perf import Timed
+        with Timed(getattr(self.view.radar, "perf", None), "view.grow"):
+            self._grow_truth_now()
+
+    def _grow_truth_now(self) -> None:
         rd = self.view.radar
         if rd.shared is None or self.view.truth is None:
             self._grow.stop()

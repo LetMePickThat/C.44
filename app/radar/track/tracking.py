@@ -1161,11 +1161,14 @@ def _rounded_pack(st: "tm.TrackState") -> rm.TrackingPack:
 
 
 def _track_update(gr: dict, tgt: rm.Target, st: "tm.TrackState", r_km: float, ctx, pointing_hpbw=None,
-                  bw_max_mhz: Optional[float] = None) -> Optional[dict]:
+                  bw_max_mhz: Optional[float] = None, chain: bool = True) -> Optional[dict]:
     """Cheapest update of a track (B1-B4): one look pointed at the prediction (Gaussian pointing law), or the 7-beam
     sequential cluster (cell law of the cluster, 7 looks), with the velocity and acceleration banks of the predicted
     errors (B3, E1) and Pd tracking.pd_update; with its loss probability per update (B6-B7, single looks; a cluster
-    keeps Pd at every coasted update). None when neither reaches r_km."""
+    keeps Pd at every coasted update). None when neither reaches r_km. chain False (performance, 22 December 2026): the
+    miss chain not drawn, "p_loss" and "pds" None, the rest the same -- sector_budget reads the loss of the main scan
+    group only and the chain (montecarlo.miss_chain_pds: tool.display.mc_samples draws of its own generator, the look
+    of the track drawn first) was drawn for every group and range."""
     _pgr.check_cancel()                             # (a Cancel seen inside the Ku budget, user 11 December 2026)
     p_avg_max_w, sll, t_ku, r_min_sec, f_ku, spj, excl, clutter = ctx
     tgt_t = tm.track_target(tgt, st)
@@ -1216,6 +1219,8 @@ def _track_update(gr: dict, tgt: rm.Target, st: "tm.TrackState", r_km: float, ct
         if best is None:
             return None
         mode, look, mult = best
+    if not chain:
+        return {"look": look, "mode": mode, "mult": mult, "p_loss": None, "pds": None, "state": st_k}
     if pointing_hpbw is None:
         # return on 3.3 from step 5.4: the misses of a track are correlated (a large filter error misses several
         # looks in a row): the chain's Pd conditioned on the misses so far, drawn jointly (montecarlo.miss_chain_pds)
@@ -1728,7 +1733,7 @@ def sector_budget(sec: dict, r: dict, P: np.ndarray, p_avg_max_w: float, ku_sky:
                 continue
             ok_w = 0.0
             for rk, st in zip(ranges, states):
-                upd = _track_update(gr, tgt, st, rk, tm_ctx) if st.feasible else None
+                upd = _track_update(gr, tgt, st, rk, tm_ctx, chain=gr is main_gr) if st.feasible else None
                 if upd is None:
                     infeasible.append(rk)
                     continue
@@ -2123,8 +2128,8 @@ def budget(mission: dict, res: dict) -> dict:
     ph = f"assembly {pgr.assembly()} - Ku budget" if pgr.assembly() else "Ku budget"
     pgr.phase_now(ph, 0, n)
     if mo._freq_parallel_ok(n):
-        ex = mo._executor()
-        futs = {ex.submit(_ku_freq_task, *j[:3], p_avg_max, eps[0], eps[1], sky, j[3]): i for i, j in enumerate(jobs)}
+        futs = {mo.submit_sticky((j[0]["id"], float(j[3])), _ku_freq_task, *j[:3], p_avg_max, eps[0], eps[1], sky,
+                                 j[3]): i for i, j in enumerate(jobs)}
         out = [None] * n
         for k_done, fut in enumerate(mo._completed_or_cancel(futs), 1):   # (Cancel polled while waiting)
             out[futs[fut]] = fut.result()

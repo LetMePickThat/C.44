@@ -62,6 +62,121 @@ def read_lossx(path):
     return out
 
 
+def read_chg(path):
+    """The #CHG lines (user, 20 Dec 2026): level and mode changes, see ui/common/track_log.py."""
+    out = []
+    for ln in open(path, encoding="utf-8"):
+        if not ln.startswith("#CHG"):
+            continue
+        f = [x.strip() for x in ln.rstrip("\n").split("|")]
+        out.append({"t": float(f[1]), "tid": int(f[2]), "kind": f[3], "from": f[4], "to": f[5], "score": f[6]})
+    return out
+
+
+def read_lossk(path):
+    """The #LOSSK lines (user, 20 Dec 2026): one per Ku loss."""
+    out = []
+    for ln in open(path, encoding="utf-8"):
+        if not ln.startswith("#LOSSK"):
+            continue
+        f = [x.strip() for x in ln.rstrip("\n").split("|")]
+        num = lambda x: float(x) if x not in ("", "nan") else float("nan")
+        out.append({"t": float(f[1]), "tid": int(f[2]), "sid": f[3], "level": f[4], "idle": num(f[5]), "upd": f[6],
+                    "misses": f[7], "since_man": num(f[8]), "sa": f[9], "sigma": num(f[10]), "age": num(f[11]),
+                    "since_lv": num(f[12]), "lvchg": f[13]})
+    return out
+
+
+def chg_report(lx, chg, lk):
+    """What precedes the TWS losses (the level path of each track, from the CHG lines) and the Ku losses (LOSSK)."""
+    if not chg:
+        print("\n(no #CHG lines in this file: replayed before 20 Dec 2026)")
+        return
+    by = collections.defaultdict(list)
+    for c in chg:
+        by[c["tid"]].append(c)
+    print("\nTWS losses: the level / mode path of the track before the loss (last 4 changes)")
+    drops = collections.Counter()
+    for r in lx[:60]:
+        path = [c for c in by.get(r["tid"], []) if c["t"] <= r["t"] + 1e-9][-4:]
+        txt = "; ".join(f"{c['t']:.1f} {c['kind']} {c['from']}>{c['to']}" + (f" (score {c['score']})" if c["kind"] == "level" else "")
+                        for c in path)
+        print(f"  t={r['t']:9.2f} T{r['tid']:<5d} {txt}")
+        lv = [c for c in path if c["kind"] == "level"]
+        if lv:
+            drops[(lv[-1]["from"], lv[-1]["to"])] += 1
+    if drops:
+        print("last level change before a TWS loss (from, to):", dict(drops.most_common(10)))
+    if lk:
+        print(f"\nKu losses ({len(lk)}): level, idle (no update), misses, since a manoeuvre, sigma, last level change")
+        for r in lk[:40]:
+            print(f"  t={r['t']:9.2f} T{r['tid']:<5d} {r['sid']:4s} level {r['level']}, idle {r['idle']:5.1f} s, {r['upd']} updates, "
+                  f"misses {r['misses']}, manoeuvre {r['since_man']:.1f} s ago, sigma {r['sigma']:.4f} deg "
+                  f"({r['age']:.1f} s old), level change {r['lvchg']} {r['since_lv']:.1f} s ago")
+        idle = sorted(r["idle"] for r in lk if r["idle"] == r["idle"])
+        if idle:
+            print(f"idle before a Ku loss: min {idle[0]:.1f}, median {idle[len(idle) // 2]:.1f}, max {idle[-1]:.1f} s; "
+                  f"manoeuvre held (< 10 s ago): {sum(1 for r in lk if r['since_man'] < 10.0)} of {len(lk)}")
+
+
+def read_cls(path):
+    """The #CLS lines (user, 20 Dec 2026): one per live track every few seconds and one at its end."""
+    out = []
+    for ln in open(path, encoding="utf-8"):
+        if not ln.startswith("#CLS"):
+            continue
+        f = [x.strip() for x in ln.rstrip("\n").split("|")]
+        pr = {k: float(v) for k, v in (kv.split("=") for kv in f[10].split())} if f[10] else {}
+        num = lambda s: float(s) if s not in ("-", "") else float("nan")
+        rs, rk = f[11].split(), f[12].split()
+        out.append({"t": float(f[1]), "tid": int(f[2]), "tag": f[3], "ident": f[4], "ort": f[5] == "1", "level": f[6],
+                    "upd": f[7], "top": f[8], "ptop": num(f[9]), "probs": pr,
+                    "rcs_s": (num(rs[0]), num(rs[1]), int(float(rs[2]))) if len(rs) == 3 else (float("nan"),) * 2 + (0,),
+                    "rcs_ku": (num(rk[0]), num(rk[1]), int(float(rk[2]))) if len(rk) == 3 else (float("nan"),) * 2 + (0,)})
+    return out
+
+
+def class_report(cls):
+    """Confusion of the CMS's classes. The scenario's truth (user, 20 Dec 2026): no decoy, the tracks are RVs (the own
+    RVs, ORT, and a friendly ship aside), so every other class given to a hostile / pending track is wrong."""
+    if not cls:
+        print("\n(no #CLS lines in this file: replayed before 20 Dec 2026)")
+        return
+    med = lambda x: sorted(x)[len(x) // 2] if x else float("nan")
+    live = [c for c in cls if c["tag"] == "live" and not c["ort"]]
+    print(f"\nCMS classes ({len(live)} live-track samples, {len({c['tid'] for c in live})} tracks, own RV tracks left out)")
+    tot = collections.Counter(c["top"] for c in live)
+    print("  most probable class per sample:", {k: f"{v} ({v / len(live):.0%})" for k, v in tot.most_common()})
+    last = {}
+    for c in cls:
+        if not c["ort"]:
+            last[c["tid"]] = c
+    fin = collections.Counter(c["top"] for c in last.values())
+    print("  most probable class at the track's last record:", dict(fin.most_common()))
+    byid = collections.defaultdict(collections.Counter)
+    for c in live:
+        byid[c["ident"]][c["top"]] += 1
+    for k, v in sorted(byid.items()):
+        print(f"  identity {k or '-':8s}: {dict(v.most_common())}")
+    print("  RCS the CMS saw, by most probable class (median of the samples; S mean dBsm, spread dB, n looks):")
+    for k in sorted(tot):
+        sel = [c for c in live if c["top"] == k and c["rcs_s"][2] > 0]
+        if sel:
+            print(f"    {k:8s} n={len(sel):5d}  S {med([c['rcs_s'][0] for c in sel]):6.1f} dBsm sd {med([c['rcs_s'][1] for c in sel]):4.1f} "
+                  f"n {med([c['rcs_s'][2] for c in sel])}   Ku {med([c['rcs_ku'][0] for c in sel if c['rcs_ku'][2] > 0] or [float('nan')]):6.1f} dBsm")
+    by_t = collections.defaultdict(list)
+    for c in live:
+        by_t[int(c["t"] // 60)].append(c["top"])
+    print("  by minute (RV share of the samples):", {m * 60: f"{sum(1 for x in v if x == 'RV') / len(v):.0%}" for m, v in sorted(by_t.items())})
+    flips = collections.Counter()
+    seq = collections.defaultdict(list)
+    for c in live:
+        seq[c["tid"]].append(c["top"])
+    for v in seq.values():
+        flips[sum(1 for a, b in zip(v, v[1:]) if a != b)] += 1
+    print("  class changes per track (changes: tracks):", dict(sorted(flips.items())))
+
+
 def lossx_report(lx):
     if not lx:
         print("\n(no #LOSSX lines in this file: replayed before the TWS loss measure)")
@@ -198,7 +313,10 @@ def main(argv):
     if reacq:
         print("\nmost re-acquired numbers:", reacq.most_common(8))
     load_report(rows, read_load(a.path), a.load_window)
-    lossx_report(read_lossx(a.path))
+    lx = read_lossx(a.path)
+    lossx_report(lx)
+    chg_report(lx, read_chg(a.path), read_lossk(a.path))
+    class_report(read_cls(a.path))
     return 0
 
 

@@ -515,7 +515,7 @@ class RealTimePlans:
         m = getattr(self.hot, "meter", None)
         if m is None or self.load_frac <= 0.0:
             return None
-        tot, _vol, span = m.loads(t)
+        tot, _vol, span = m.loads(t, volumes=False)
         if span <= 0.0:
             return None
         played = getattr(m, "_played", None) or {}

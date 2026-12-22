@@ -1048,7 +1048,21 @@ from radar.rf import antenna
 from radar.rf import detection
 from infra.params import P
 
-MODEL_VERSION = "6.71.1"
+MODEL_VERSION = "6.73.0"
+
+# Changes V6.72.0 -> V6.73.0 (class confusion RV / decoy in TEST_MOON_MASS_RAID, user, 20 December 2026, values accepted wholesale):
+#   cms/cms.py class_library: the RV class of the CMS is the RV seen nose-on (a guided RV): RCS S -2.8 dBsm, Ku +1.8 dBsm,
+#   spread 2.0 dB, fluctuation 0.3 dB (S) / 1.0 dB (Ku), from FR_truth.npz and the replay (keys cms.class_rv_*), instead of the
+#   library's aspect-averaged 2.7 dBsm with 4.9 dB spread and 3.5 dB fluctuation. The radar model's RV (rm.TARGETS) is unchanged.
+
+# Changes V6.71.1 -> V6.72.0 (track losses of TEST_MOON_MASS_RAID, user, 20 December 2026; all three accepted wholesale):
+#   (1) radar/loop/track.py: a TWS track the S search no longer associates (track_misses_lost revisits) that has had a Ku
+#   update stays in Ku (Track.ku_hold, tool.loop.track_ku_fallback true, track_ku_fallback_return false) instead of being
+#   lost; a track never seen in Ku is lost as before.
+#   (2) radar/loop/track.py _lost_by_uncertainty: a track updated less than tool.loop.track_lost_fresh_periods (1.0)
+#   periods of its level ago is not lost for its angular uncertainty alone (0 = as before).
+#   (3) cms/cms.py: a threat level goes down only when the lower level has held threat.hold_down_s (5.0 s); up at once
+#   (0 = as before).
 
 # Changes V6.71.0 -> V6.71.1 (follow-up of the V6.71.0 audit fixes):
 #   (1) StreamWorld.rv_over reads the LiveSim arrays (t_impact, rv_t_sd, pn_done) of the one RV asked, instead of

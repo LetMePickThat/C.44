@@ -170,6 +170,9 @@ class ConfirmManager:
         self._jid = 0
         self._run = 0
         self._rot_cache: Dict[float, np.ndarray] = {}
+        # (performance, 22 December 2026) _rcs_s: the mean of a beam model's drawn losses, by the model object (kept
+        # with it: the same model, the same arrays, the same mean to the bit)
+        self._mean_loss: Dict[int, tuple] = {}
         from .track import TrackManager                   # (gap F, user 12 December 2026: the tracks of the play)
         self.tm = TrackManager(self, mission)
 
@@ -323,7 +326,13 @@ class ConfirmManager:
         bm = st.models[i_bin]
         # (the partition beam's TX loss, drawn per look, is NOT added back: a detection keeps the small draws, its
         # mean would bias the measure up by about 5 dB; without it, a bias of about -2 dB at high SNR, known limit)
-        mean_loss = float(np.mean(bm.range_samples) + np.mean(bm.doppler_samples) + np.mean(bm.velocity_samples))
+        got = self._mean_loss.get(id(bm))
+        if got is None or got[0] is not bm:
+            if len(self._mean_loss) > 4096:
+                self._mean_loss.clear()
+            got = self._mean_loss[id(bm)] = (bm, float(np.mean(bm.range_samples) + np.mean(bm.doppler_samples)
+                                                       + np.mean(bm.velocity_samples)))
+        mean_loss = got[1]
         lam = 10.0 ** (float(det.snr_db) / 10.0)
         n = max(int(st.n_samples[i_bin]), 1)
         sig_db = min(10.0 / math.log(10.0) * math.sqrt((1.0 + 2.0 * lam) / n) / max(lam, 1e-12), 6.0)

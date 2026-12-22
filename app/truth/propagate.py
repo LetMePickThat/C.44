@@ -96,6 +96,11 @@ THIRD_BODY = bool(P.get("sim.third_body"))       # O4: attraction of the other b
 PLANETS_GRAVITY = bool(P.get("sim.planets_gravity"))   # ... the planets' too (user, 29 October 2026)
 MOONS_GRAVITY = bool(P.get("sim.moons_gravity"))       # ... and the major moons' (user, 29 October 2026)
 SUN_MU = float(P.get("sim.sun_mu_km3_s2"))       # O2
+# (optimisation pass, 22 December 2026, MODEL_VERSION 6.74.0) a body whose differential attraction over the extent
+# stays under the threshold is left out of the run (ThirdBodies); threshold 0: every body, as before
+THIRD_MIN_ACCEL_KMPS2 = 1e-3 * float(P.get("sim.third_body_min_accel_mps2"))
+THIRD_EXTENT_KM = float(P.get("sim.third_body_extent_km"))
+THIRD_ACCEL_SAFETY = 2.0                         # ... the bound doubled: the body's distance read at the epoch only
 PARALLEL_MIN_ROWS = int(P.get("sim.parallel_min_rows"))   # C2: gravity on all the cores from this many rows
 _NO_BODIES, _NO_MU = np.zeros((0, 3)), np.zeros(0)  # no other body (sim.third_body false)
 _NO_EXTRA = np.zeros((0, 3))                          # no acceleration held over the step (fast.rk4_step)
@@ -145,8 +150,20 @@ class ThirdBodies:
         names = [x for x in ("earth", "moon", "sun") if x != central]
         names += [x for x in eph.PLANETS if PLANETS_GRAVITY and x != central]
         names += [x for x in eph.MOON_NAMES if MOONS_GRAVITY and x != central]
+        mu = [SUN_MU if x == "sun" else float(b[x]["mu_km3_s2"]) for x in names]
+        self.all_names = tuple(names)                    # (every body considered; names: those kept)
+        if THIRD_MIN_ACCEL_KMPS2 > 0.0 and names:
+            # the tide of a body of constant mu at distance d over an extent D around the central body is at most
+            # about 2 mu D / d^3: under the threshold, the body is left out (near Jupiter its moons stay, around the
+            # Moon they go: 41 moons and 8 planets cost a square root and a division per row and RK4 stage each)
+            d = np.linalg.norm(self._at(names, central, epoch, 0.0), axis=1)
+            tide = THIRD_ACCEL_SAFETY * 2.0 * np.asarray(mu) * THIRD_EXTENT_KM / np.maximum(d, 1e-9) ** 3
+            keep = tide >= THIRD_MIN_ACCEL_KMPS2
+            self.tide_kmps2 = dict(zip(names, (float(a) for a in tide)))
+            names = [x for x, k in zip(names, keep) if k]
+            mu = [m for m, k in zip(mu, keep) if k]
         self.names = tuple(names)
-        self.mu = np.array([SUN_MU if x == "sun" else float(b[x]["mu_km3_s2"]) for x in names])
+        self.mu = np.array(mu, float)
         self.t0 = -THIRD_BODY_STEP_S
         self.central, self.epoch = central, epoch
         span = float(duration_s) if math.isfinite(duration_s) else RECORD_CHUNK_S
@@ -156,6 +173,20 @@ class ThirdBodies:
         self.span_s = float(duration_s)
         self._cache: Dict[float, np.ndarray] = {}          # the few instants of the current step (RK4 stages)
 
+    @staticmethod
+    def _at(names, central: str, epoch, t: float) -> np.ndarray:
+        """(len(names), 3) the bodies' positions from the central body at t (km, ICRF axes): one grid point."""
+        T = eph.centuries_tt(epoch, float(t))
+        at = {"earth": np.zeros(3), "sun": eph.sun_icrf_km(T)}           # geocentric, then from the central body
+        for x in list(names) + [central]:
+            if x not in at:
+                if x in eph._MOONS and eph._MOONS[x]["planet"] not in at:
+                    at[eph._MOONS[x]["planet"]] = eph.planet_icrf_km(eph._MOONS[x]["planet"], T)
+                at[x] = (at[eph._MOONS[x]["planet"]] + eph.satellite_planetocentric_km(x, T)
+                         if x in eph._MOONS else eph.body_icrf_km(x, T))
+        centre = at[central]
+        return np.array([at[x] for x in names]).reshape(len(names), 3) - centre
+
     def _grow(self, n: int) -> None:
         """The grid's points up to n (those already there kept as they are)."""
         n0, names, central, epoch = len(self.pos), self.names, self.central, self.epoch
@@ -163,16 +194,7 @@ class ThirdBodies:
         pos = np.empty((n, len(names), 3))
         pos[:n0] = self.pos
         for k, t in enumerate(ts, n0):
-            T = eph.centuries_tt(epoch, float(t))
-            at = {"earth": np.zeros(3), "sun": eph.sun_icrf_km(T)}           # geocentric, then from the central body
-            for x in list(names) + [central]:
-                if x not in at:
-                    if x in eph._MOONS and eph._MOONS[x]["planet"] not in at:
-                        at[eph._MOONS[x]["planet"]] = eph.planet_icrf_km(eph._MOONS[x]["planet"], T)
-                    at[x] = (at[eph._MOONS[x]["planet"]] + eph.satellite_planetocentric_km(x, T)
-                             if x in eph._MOONS else eph.body_icrf_km(x, T))
-            centre = at[central]
-            pos[k] = np.array([at[x] for x in names]) - centre
+            pos[k] = self._at(names, central, epoch, float(t))
         self.pos = pos
         self.t_cover = THIRD_BODY_STEP_S * (n - 3)       # (a read at t < t_cover finds its four points)
 
@@ -662,10 +684,13 @@ class LiveSim:
     rv_compiled = True                                    # RTT-1a: the launched RVs' control in one compiled call (False:
                                                           # the per-RV numpy loop, kept to compare)
 
-    def __init__(self, sc: dict, third: Optional["ThirdBodies"] = None):
+    def __init__(self, sc: dict, third: Optional["ThirdBodies"] = None, par_min_rows: Optional[int] = None):
         # third: the other bodies' grid of a run of the same central body, epoch and duration, taken over (RTT-5a:
         # a live event rebuilds the run; the grid does not depend on the rows)
         self.sc = sc
+        # (22 December 2026, performance) the rows from which this run uses the parallel kernels (the same bits
+        # either way): sim.parallel_min_rows, or the caller's (a live stream: truth/stream.py, never parallel)
+        self.par_min_rows = PARALLEL_MIN_ROWS if par_min_rows is None else int(par_min_rows)
         self.tag = 0                                      # (L5: what a caller knows of the edit it takes in)
         self._glue: Optional[tuple] = None               # (P3: the rows' arguments of the compiled step, _rk4_compiled)
         body = self.body = Body.of(sc["central_body"])
@@ -1102,7 +1127,7 @@ class LiveSim:
                     self.rv_t_end, self.rv_g, self.rv_dacs, self.rv_m, self.rv_w, self.rv_dir, self.rv_acc,
                     self.rv_on, self.rv_t_po, float(d_m), float(k.dacs_in_burn_mps), float(k.dacs_dv_mps),
                     a_max, w_cap, float(att.REACHED_TOL_DEG))
-            if len(rows) >= PARALLEL_MIN_ROWS:            # (task 3, 15 December 2026: the same bits)
+            if len(rows) >= self.par_min_rows:            # (task 3, 15 December 2026: the same bits)
                 with fast.PAR_LOCK:
                     started = fast.rv_control_par(*args)
             else:
@@ -1235,7 +1260,7 @@ class LiveSim:
         args = (self.x, self.rv_m, self.rv_w, rows.astype(np.int64), self._thrust_burns(rows, t), self.a_sing,
                 self.pn_on, self.pn_tgt, self.active, self.has_pn, self.pn_n, self.a_max, float(h),
                 float(k.thrust_min_mps2), math.radians(k.slew_accel_dps2), math.radians(k.slew_rate_dps))
-        if fast.USE_NUMBA and len(rows) >= PARALLEL_MIN_ROWS:   # on all the cores, the same bits
+        if fast.USE_NUMBA and len(rows) >= self.par_min_rows:   # on all the cores, the same bits
             with fast.PAR_LOCK:
                 fast.thrust_attitude_par(*args)
         else:
@@ -1264,7 +1289,7 @@ class LiveSim:
             tpos, tmu = (third.positions(tb), third.mu) if third is not None else (_NO_BODIES, _NO_MU)
             args = (np.ascontiguousarray(r), np.ascontiguousarray(self.a_sing[act]), body.mu, float(body.j2),
                     body.r_eq_km, body.pole, tpos, tmu)
-            if len(r) >= PARALLEL_MIN_ROWS:           # C2: on all the cores, the same bits
+            if len(r) >= self.par_min_rows:           # C2: on all the cores, the same bits
                 with fast.PAR_LOCK:
                     a = fast.gravity_par(*args)
             else:
@@ -1439,7 +1464,7 @@ class LiveSim:
         return (rows_act, on.astype(np.int64), tg.astype(np.int64), np.ascontiguousarray(self.pn_n[rows_act[on]]),
                 np.ascontiguousarray(self.a_max[rows_act[on]]), onx.astype(np.int64),
                 np.ascontiguousarray(self.pn_n[rows_act[onx]]), np.ascontiguousarray(self.a_max[rows_act[onx]]),
-                np.ascontiguousarray(self.a_sing[act]), len(rows_act) >= PARALLEL_MIN_ROWS)
+                np.ascontiguousarray(self.a_sing[act]), len(rows_act) >= self.par_min_rows)
 
     def _pn_update(self, t: float, prev: np.ndarray, t0: Optional[float] = None) -> None:
         """Start PN (time or range), end it when the range opens; miss = closest approach of the step (linear); all

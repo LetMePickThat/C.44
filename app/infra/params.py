@@ -196,3 +196,18 @@ def summary(params: "Params") -> Tuple[int, Dict[str, int]]:
 
 
 P = load()
+
+
+def _thread_policy() -> None:
+    """(22 December 2026, performance) OMP_WAIT_POLICY from tool.process.omp_wait_policy, before any parallel kernel
+    runs (the OpenMP runtime reads it when it starts, at numba's first parallel call); a value already in the
+    environment wins, an empty parameter leaves the runtime's default. Inherited by the worker processes."""
+    try:
+        policy = str(P.get("tool.process.omp_wait_policy") or "")
+    except KeyError:                                     # (a parameter file of before this key)
+        return
+    if policy:
+        os.environ.setdefault("OMP_WAIT_POLICY", policy)
+
+
+_thread_policy()

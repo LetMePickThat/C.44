@@ -229,23 +229,28 @@ def test_characterisation_measures_only(plan_s2, tmp_path):
 
 def test_cms_classes_from_the_radar_measures():
     """G2: the CMS's probable classes from the radar's measures only (Bayes over the library, floor): a steady
-    0.135 m2 object that never manoeuvres reads DECOY; the same RCS fluctuating and manoeuvring reads RV; a tiny
-    fluctuating one DEBRIS; a manoeuvre rules out the unpowered classes; every class keeps the floor."""
+    0.135 m2 object that never manoeuvres reads DECOY; an RV seen nose-on (FR_truth, 20 December 2026: S -2.8 /
+    Ku +1.8 dBsm, little fluctuation) and manoeuvring reads RV; the former test's -8 dBsm object fluctuating 3.5 dB
+    (the aspect-averaged RV of the old library) now reads GENERIC; a tiny fluctuating one DEBRIS; a manoeuvre rules out
+    the unpowered classes; every class keeps the floor."""
     from cms import cms
     lib = cms.class_library()
 
     def ch(m, sd, n=10, sp=7.0):
         return {"rcs_s": (m, sd, n), "rcs_ku": (m, sd, n), "speed_kmps": sp, "sigma_speed_kmps": 0.01}
     decoy = cms.classify(ch(-8.7, 1.0), lib, False)
-    rv = cms.classify(ch(-8.0, 3.5), lib, True)
+    rv = cms.classify({"rcs_s": (-2.8, 0.4, 10), "rcs_ku": (1.8, 1.0, 10), "speed_kmps": 7.0, "sigma_speed_kmps": 0.01},
+                      lib, True)
+    wide = cms.classify(ch(-8.0, 3.5), lib, True)
+    assert max(wide, key=wide.get) == "GENERIC"
     debris = cms.classify(ch(-20.0, 5.5), lib, False)
     assert max(decoy, key=decoy.get) == "DECOY" and max(rv, key=rv.get) == "RV"
     assert max(debris, key=debris.get) == "DEBRIS"
     assert rv["DEBRIS"] == pytest.approx(cms.CLASS_FLOOR) and rv["DECOY"] == pytest.approx(cms.CLASS_FLOOR)
     for p in (decoy, rv, debris):
         assert sum(p.values()) == pytest.approx(1.0) and min(p.values()) >= cms.CLASS_FLOOR - 1e-12
-    slow = cms.classify(ch(0.0, 5.5, sp=3.0), lib, False)
-    fast = cms.classify(ch(0.0, 5.5, sp=12.0), lib, False)                 # 12 km/s: above GENERIC's 10
+    slow = cms.classify(ch(-8.0, 5.5, sp=3.0), lib, False)                 # (-8 dBsm: GENERIC and DEBRIS compete; at 0 dBsm
+    fast = cms.classify(ch(-8.0, 5.5, sp=12.0), lib, False)                #  the nose-on RV class no longer does, 20 Dec 2026)
     assert max(slow, key=slow.get) == "GENERIC" and fast["GENERIC"] < 0.5 * slow["GENERIC"]   # (a penalty, no veto)
 
 
@@ -1586,3 +1591,73 @@ def test_link_association_allows_for_the_radars_poor_velocity():
         for t0 in (1.0, 2.0, 3.0):
             tm._correlate(t0, {})
         assert (tm.corr == {0: 1}) is linked
+
+
+# ---- track losses of TEST_MOON_MASS_RAID (user, 20 December 2026, MODEL_VERSION 6.72.0)
+
+def test_a_track_updated_lately_is_not_lost_on_its_covariance_alone():
+    """tool.loop.track_lost_fresh_periods: a Ku track whose predicted angular sigma is over the loss threshold is kept
+    when its last update is less than one period of its level old, lost when the update is older."""
+    from types import SimpleNamespace
+    from radar.loop import track as lt
+    tm = _bare_tm()
+    tm.cm.secs = {"S01": SimpleNamespace(f_ku=14.0, f_s=3.0)}
+    tm._period = lambda tr: 4.0
+    x = np.array([100.0, 0.0, 0.0, -1.0, 0.0, 0.0])
+    p = np.diag([1e-6, 25.0, 25.0, 1e-6, 1e-4, 1e-4])                  # (an angular sigma of a few degrees)
+    tr = _trk(7, x, p, 10.0, level=4)
+    tr.mode = "ku"
+    tm.tracks = {7: tr}
+    assert lt.LOST_FRESH_PERIODS > 0.0
+    assert not tm._lost_by_uncertainty(tr, x, p, 10.5)                  # (0.5 s after its update: found again)
+    assert 7 in tm.tracks
+    assert tm._lost_by_uncertainty(tr, x, p, 15.0)                      # (5 s, more than its 4 s period)
+    assert 7 not in tm.tracks
+
+
+def test_a_track_seen_in_ku_and_lost_in_s_falls_back_to_ku():
+    """tool.loop.track_ku_fallback: a track in TWS with no S association for track_misses_lost revisits goes to Ku
+    (ku_hold) when it has had a Ku update, whatever its level says; one never seen in Ku is lost as before."""
+    from radar.loop import track as lt
+    tm = _bare_tm()
+    tm._sec = lambda sid: (None, 0.0, 0.0, 2.0)                         # (a volume revisiting every 2 s)
+    tm._period = lambda tr: 8.8                                         # (the period of its level)
+    tm._in_volume = lambda tr, t: True
+    tr = _trk(5, [800.0, 0, 0, -1.0, 0, 0], np.eye(6) * 1e-6, 0.0, level=2)
+    tr.ku_seen, tr.ku_hold = True, False
+    assert lt.TrackManager._mode_for(tm, tr, 0.0) == "tws"
+    tr.ku_hold = True
+    assert lt.TrackManager._mode_for(tm, tr, 0.0) == "ku"               # (the level says TWS, the hold says Ku)
+    tr.at_op = "prohibit"
+    assert lt.TrackManager._mode_for(tm, tr, 0.0) == "tws"              # (the operator's choice first)
+
+
+def test_a_level_goes_down_only_after_the_hold():
+    """threat.hold_down_s: a level that the score asks to lower is kept until the lower level has held that long; a
+    score back up resets the clock."""
+    from cms import cms
+    from infra.params import P
+    hd = float(P.get("threat.hold_down_s"))
+    assert hd > 0.0
+    c = cms.ProvisionalCMS()
+    lv = lambda t, level: c.evaluate(t, [_report(1, level=level)])[1].level
+    assert lv(0.0, 9) == 9                                              # (the score asks for less: held)
+    assert lv(hd * 0.5, 9) == 9
+    assert lv(hd + 0.1, 9) < 9                                          # (held long enough: down)
+
+
+def test_a_guided_rv_seen_nose_on_is_an_rv_and_a_decoy_stays_a_decoy():
+    """cms.class_rv_*: the RV the CMS expects is the nose-on RV of FR_truth (S -2.8 / Ku +1.8 dBsm, little fluctuation):
+    the RCS the radar measured on TEST_MOON_MASS_RAID's RVs (20 December 2026 replay) is classed RV from the first look
+    to twelve, one at the decoy's -8.7 dBsm is still a decoy."""
+    from cms import cms
+    lib = cms.class_library()
+    rv = {c.name: c for c in lib}["RV"]
+    assert rv.rcs_db == {"S": -2.8, "Ku": 1.8} and rv.sd_db == 2.0 and rv.fluct_sd_db == {"S": 0.3, "Ku": 1.0}
+    for n in (1, 3, 8, 12):
+        seen = cms.classify({"rcs_s": (-2.8, 0.4, n), "rcs_ku": (1.8, 1.0, n)}, lib, False)
+        assert max(seen, key=seen.get) == "RV" and seen["RV"] > 0.8 and seen["DECOY"] < 0.05
+        seen = cms.classify({"rcs_s": (-2.9, 1.2, n), "rcs_ku": (1.6, 1.5, n)}, lib, False)
+        assert max(seen, key=seen.get) == "RV"
+        dec = cms.classify({"rcs_s": (-8.7, 1.0, n), "rcs_ku": (-8.7, 1.0, n)}, lib, False)
+        assert max(dec, key=dec.get) == "DECOY"

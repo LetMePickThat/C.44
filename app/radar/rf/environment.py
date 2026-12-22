@@ -776,9 +776,21 @@ def doppler_residual(closing_mps: Optional[float], spread_mps: Optional[float], 
     spread_mps, folded over the PRF) through the filter |sum w_k e^(j 2 pi k x)|^2 / (sum w)^2 of an n-pulse coherent
     block, plus the white floor of the residual phase (oscillator + platform, variance phase_var) through the filter's
     noise bandwidth. 1 when the scenario gives no closing speed or the block has one pulse (no rejection)."""
-    vt = target_velocities(v_min_mps, v_max_mps)
     if closing_mps is None or spread_mps is None or n < 2:
-        return tuple(1.0 for _ in vt)
+        return tuple(1.0 for _ in target_velocities(v_min_mps, v_max_mps))
+    # (performance, 22 December 2026) the spectrum through the filter does not depend on phase_var, which only mixes
+    # it with the filter's noise bandwidth: kept apart (_doppler_rho), so that the candidates differing by their
+    # residual phase alone (block length, PRI, bandwidth) share it; the same operations, the same values to the bit
+    rho, enbw = _doppler_rho(closing_mps, spread_mps, v_min_mps, v_max_mps, f_ghz, pri_s, n, window_db)
+    return tuple(float(r) for r in np.clip((1.0 - phase_var) * rho + phase_var * enbw, 0.0, 1.0))
+
+
+@lru_cache(maxsize=4096)
+def _doppler_rho(closing_mps: float, spread_mps: float, v_min_mps: float, v_max_mps: float, f_ghz: float,
+                 pri_s: float, n: int, window_db: Optional[float]) -> Tuple[np.ndarray, float]:
+    """doppler_residual without the residual phase: (the clutter spectrum through the filter at each target
+    velocity, the filter's noise bandwidth); the array is read only."""
+    vt = target_velocities(v_min_mps, v_max_mps)
     lam = rm.lambda_m(f_ghz)
     m = DOPPLER_GRID
     x = np.arange(m) / m                                     # Doppler over one PRF, in cycles per PRI
@@ -797,7 +809,8 @@ def doppler_residual(closing_mps: Optional[float], spread_mps: Optional[float], 
     xt = (2.0 * vt / lam * pri_s) % 1.0
     rho = np.interp(xt, np.r_[x, 1.0], np.r_[conv, conv[0]])
     enbw = float((w * w).sum() / w.sum() ** 2)
-    return tuple(float(r) for r in np.clip((1.0 - phase_var) * rho + phase_var * enbw, 0.0, 1.0))
+    rho.setflags(write=False)
+    return rho, enbw
 
 
 def spj_density_w_hz(sec: dict, f_ghz: float) -> Optional[float]:

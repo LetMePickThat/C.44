@@ -243,6 +243,7 @@ class RadarLayer(QObject):
         self.shared = None                          # RTT-4: truth.shared.SharedReader of the display's record
         self.truth_lists: dict = {}                 # (its attitude events and RV records, from the turns)
         self.lists_seq = 0
+        self.turns = 0                              # the engine's turns taken since the start (performance: PlaybackMixin)
         self.truth_lag = False
         self.t_end: Optional[float] = None          # (the run's end brought in: ship lost)
         self.live_events: list = []                 # RTT-5a: the ownship's live events in force (truth/live_events.py)
@@ -255,7 +256,13 @@ class RadarLayer(QObject):
 
     # ------------------------------------------------------------------------------------------------- messages
     def _pump(self) -> None:
-        """Every message the process sent since the last call."""
+        """Every message the process sent since the last call (timed as view.pump: 22 December 2026, the part of
+        the display's time no section covered)."""
+        from ui.common.player_perf import Timed
+        with Timed(self.perf, "view.pump"):
+            self._pump_now()
+
+    def _pump_now(self) -> None:
         q = self._out_q
         if q is None:
             return
@@ -281,6 +288,7 @@ class RadarLayer(QObject):
                 if data["seq"] != self._seq or self.player is None:
                     continue                        # (a turn before the last seek)
                 self._t = float(data["t"])
+                self.turns += 1                     # (the view draws a frame again only after a new turn)
                 self._pace = (data["speed"], data["achieved"], data["alert"])
                 if "plan_result" in data:
                     self._plan = data["plan_result"]

@@ -81,6 +81,9 @@ TWS_MAX_LEVEL = int(P.get("tool.loop.track_tws_max_level"))
 MISSES_LOST = int(P.get("tool.loop.track_misses_lost"))
 RV_HIST_LEN = int(math.ceil(float(P.get("sim.stream.lead_s")) / RV_PERIOD_S)) + 2   # (RV-3: covers the truth's lead)
 LOST_HPBW = float(P.get("tool.loop.track_lost_hpbw"))
+LOST_FRESH_PERIODS = float(P.get("tool.loop.track_lost_fresh_periods"))
+KU_FALLBACK = bool(P.get("tool.loop.track_ku_fallback"))
+KU_FALLBACK_RETURN = bool(P.get("tool.loop.track_ku_fallback_return"))
 GATE_SIGMA = float(P.get("tool.loop.track_gate_sigma"))
 GATE_RANGE_CELLS = float(P.get("tool.loop.confirmed_gate_range_cells"))
 MERGE_HPBW = float(P.get("tool.loop.merge_hpbw"))
@@ -111,6 +114,13 @@ LINK_BREAK_CYCLES = int(P.get("tool.loop.link_break_cycles"))
 SPLIT_WINDOW_S = float(P.get("tool.loop.track_split_window_s"))
 VR_OPEN_SIGMA_KMPS = float(P.get("tool.display.loop.track_vr_open_sigma_kmps"))   # radial velocity at the opening (F2)
 K_ML_KU = float(rm.angle_k_tx("Ku"))
+# (performance, 22 December 2026) TrackManager._gate_far, the sure-miss test before a gate: numerical slacks of its
+# bounds (not model values: any value above the rounding of a few float sums gives the same gates; a larger one only
+# sends more tracks to the full test); GATE_PREFILTER False: every track by the full test (the check of the test)
+GATE_PREFILTER = True
+GATE_PRE_REL = 1e-6
+GATE_PRE_KM = 1e-6
+GATE_PRE_DEG = 1e-4
 
 
 _FACE_FR = [tuple(tuple(float(c) for c in v) for v in mo.face_frame(p_)) for p_ in mo.FACE_PHI]
@@ -173,6 +183,8 @@ class Track:
     misses: int = 0
     retried: bool = False
     t_assoc: float = math.nan           # last update (S or Ku)
+    ku_seen: bool = False               # (user, 20 December 2026) it has had at least one Ku update
+    ku_hold: bool = False               # (user, 20 December 2026) fell back to Ku after S stopped associating it
     t_born: float = math.nan
     n_upd: int = 0
     gen: int = 0                        # the generation of its scheduled update (an older one is stale)
@@ -401,11 +413,52 @@ class TrackManager:
         """(M2) A manoeuvre detected less than MANOEUVRE_HOLD_S ago (a radar measure: the display, the CMS)."""
         return float(t) - tr.t_man <= MANOEUVRE_HOLD_S
 
+    def _gate_far(self, tr: Track, t: float, d_in: np.ndarray, r_km: float, sig_deg: float, hp_deg: float,
+                  cell_km: float, snr_lin: float) -> bool:
+        """(Performance, 22 December 2026) True when the plot is outside the track's gate for sure, by bounds in plain
+        floats, without the 6 x 6 prediction (every S detection, false alarms too, tests every track: 15.7 % of the
+        engine's thread on TEST_MOON_MASS_RAID): _gate then answers None as it would have; False: _gate decides as
+        before, so its answers are unchanged. The bounds: the predicted position x + dt v (the same state as _view:
+        the link's when the track is associated); the angle and range sigmas of _gate at most
+        sqrt(trace(P_pos) / 2) / r and sqrt(trace(P_pos)) for a positive covariance, trace(P_pos) at t in closed
+        form (the process noise of _predict added, none for a link's state); slacks far above the rounding of these
+        sums (GATE_PRE_*): a track near its gate's edge is left to _gate."""
+        ls = self.link_state.get(tr.tid)
+        if ls is None:
+            x, p, dt = tr.x, tr.p, float(t) - tr.t
+            sa = tr.sa_kmps2 if tr.t > tr.t_man + MANOEUVRE_HOLD_S else max(tr.sa_kmps2, MANOEUVRE_SA_KMPS2)
+            q_tr = sa * sa * abs(dt) ** 3                       # (trace of _predict's position noise)
+        else:
+            x, p, dt = ls[1], ls[2], float(t) - ls[0]
+            q_tr = 0.0
+        xi, pi = x.item, p.item
+        px, py, pz = xi(0) + dt * xi(3), xi(1) + dt * xi(4), xi(2) + dt * xi(5)
+        r = math.sqrt(px * px + py * py + pz * pz)
+        if not r > 1e-6:                                         # (also a NaN: left to _gate)
+            return False
+        t_pp = pi(0, 0) + pi(1, 1) + pi(2, 2)
+        t_pv = pi(0, 3) + pi(1, 4) + pi(2, 5) + pi(3, 0) + pi(4, 1) + pi(5, 2)
+        t_vv = pi(3, 3) + pi(4, 4) + pi(5, 5)
+        tr_p = (abs(t_pp) + abs(dt * t_pv) + dt * dt * abs(t_vv) + q_tr) * (1.0 + GATE_PRE_REL)   # >= trace(P_pos) at t
+        e = self.env_km(tr, t)
+        e_deg = math.degrees(e / r) * (1.0 + GATE_PRE_REL)
+        s_r = math.sqrt(tr_p)
+        gate_r = max(GATE_SIGMA * math.hypot(s_r, cell_km / math.sqrt(2.0 * max(snr_lin, 1e-12))),
+                     GATE_RANGE_CELLS * cell_km) + e
+        if abs(r_km - r) > gate_r * (1.0 + GATE_PRE_REL) + GATE_PRE_KM:
+            return True
+        c = (float(d_in[0]) * px + float(d_in[1]) * py + float(d_in[2]) * pz) / r
+        ang = math.degrees(math.acos(max(-1.0, min(1.0, c))))
+        s_ang = math.hypot(math.degrees(math.sqrt(0.5 * tr_p) / r), sig_deg, math.degrees(1e-3 * BIAS_MRAD))
+        return ang > (max(GATE_SIGMA * s_ang, MERGE_HPBW * hp_deg) + e_deg) * (1.0 + GATE_PRE_REL) + GATE_PRE_DEG
+
     def _gate(self, tr: Track, t: float, d_in: np.ndarray, r_km: float, sig_deg: float, hp_deg: float,
               cell_km: float, snr_lin: float) -> Optional[float]:
         """(F7 + M1) A plot (inertial direction, range, its angle sigma, the S beamwidth, its range cell and SNR) at t in
         the track's gate: the larger of GATE_SIGMA sigmas and one beamwidth (angle) or GATE_RANGE_CELLS cells (range),
         plus the manoeuvre envelope; its normalised distance, None when outside."""
+        if GATE_PREFILTER and self._gate_far(tr, t, d_in, r_km, sig_deg, hp_deg, cell_km, snr_lin):
+            return None
         x, p = self._view(tr, t)
         r = float(np.linalg.norm(x[0:3]))
         d = x[0:3] / max(r, 1e-9)
@@ -501,6 +554,11 @@ class TrackManager:
         inp = getattr(self.cm, "inputs", None)
         if inp is None:
             return None
+        states = getattr(inp, "nav_states_many", None)      # (performance: the position and velocity alone, the
+        if states is not None:                              # same values as nav_many's)
+            got = states(np.array([float(t)]))
+            if got is not None:
+                return np.asarray(got[0][0], float), np.asarray(got[1][0], float)
         many = getattr(inp, "nav_many", None)
         got = many(np.array([float(t)])) if many is not None else None
         if got is not None:
@@ -632,6 +690,8 @@ class TrackManager:
             return "ku"
         if tr.at_op == "prohibit":
             return "tws"
+        if tr.ku_hold:                                 # (user, 20 December 2026: seen in Ku, no longer in S: held in Ku)
+            return "ku"
         if tr.level <= TWS_MAX_LEVEL and self._sec(tr.sid)[3] <= self._period(tr) + 1e-9 and self._in_volume(tr, t):
             return "tws"
         return "ku"
@@ -730,6 +790,8 @@ class TrackManager:
         self.assoc_tid = -1 if tr is None else int(tr.tid)   # (the plot's track, for the display: confirm.py)
         if tr is None:
             return False
+        if tr.ku_hold and KU_FALLBACK_RETURN:          # (user, 20 December 2026) S sees it again: back to its level's mode
+            tr.ku_hold = False
         self._plot_update(tr, job)
         if tr.mode == "tws":
             tr.misses = 0
@@ -848,8 +910,11 @@ class TrackManager:
                 continue
             if tr.mode == "tws":
                 if t0 - tr.t_assoc > MISSES_LOST * self._sec(tr.sid)[3]:
-                    self._end(tr, t0, "lost", "no associated detection")
-                    continue
+                    if KU_FALLBACK and tr.ku_seen:      # (user, 20 December 2026) lost in S but seen in Ku: kept in Ku
+                        tr.ku_hold = True
+                    else:
+                        self._end(tr, t0, "lost", "no associated detection")
+                        continue
                 self._set_mode(tr, t0, k, out)         # out of its volume -> Ku
             r_s = rot.T @ x[0:3] + ARRAY_KM                 # (F1: from the centre of gravity)
             v_s = rot.T @ x[3:6]
@@ -1200,6 +1265,9 @@ class TrackManager:
         return out
 
     def _lost_by_uncertainty(self, tr: Track, x, p, t: float) -> bool:
+        if (LOST_FRESH_PERIODS > 0.0 and math.isfinite(tr.t_assoc)       # (user, 20 December 2026) updated lately: found
+                and t - tr.t_assoc < LOST_FRESH_PERIODS * self._period(tr)):   # again, not lost on its covariance alone
+            return False
         f_ghz = self.cm.secs[tr.sid].f_ku if tr.mode == "ku" else self.cm.secs[tr.sid].f_s
         if self._ang_sigma_deg(x, p) > LOST_HPBW * float(rm.hpbw_deg(f_ghz)):
             self._end(tr, t, "lost", "angular uncertainty")
@@ -1281,10 +1349,21 @@ class TrackManager:
         return RANGE_CELL_KM_MHZ / max(float(wf.get("sig_bw_mhz", 1.0)), 1e-6)
 
     def _ku_wf(self, sid: str) -> dict:
-        for t in (self.cm.res_tracking or {}).get("sectors", []):
-            if t["id"] == sid:
-                return t.get("ku_confirm_wf") or {}
-        return {}
+        # (performance, 22 December 2026: asked at every Ku update; kept per volume while the plan's tracking
+        # result is the same object -- a hot update sets another)
+        res = self.cm.res_tracking
+        memo = getattr(self, "_ku_wf_memo", None)
+        if memo is None or memo[0] is not res:
+            memo = self._ku_wf_memo = (res, {})
+        wf = memo[1].get(sid)
+        if wf is None:
+            wf = {}
+            for t in (res or {}).get("sectors", []):
+                if t["id"] == sid:
+                    wf = t.get("ku_confirm_wf") or {}
+                    break
+            memo[1][sid] = wf
+        return wf
 
     @staticmethod
     def run_gate(rn: tuple, t: float) -> float:
@@ -1383,6 +1462,7 @@ class TrackManager:
                 sig_v = lam_km / (2.0 * t_coh) / math.sqrt(2.0 * max(snr, 1e-12))
                 self._update_vr(tr, 1e-3 * float(e.range_rate_mps) + sig_v * float(cm.rng.standard_normal()), sig_v)
             tr.misses, tr.retried, tr.t_assoc, tr.n_upd = 0, False, float(t_b), tr.n_upd + 1
+            tr.ku_seen = True
             self._publish(tr, t_dec)
             nxt.append(self._schedule_update(tr, max(_cycle(t0 + self._period(tr), q), _cycle(t_dec, q))))
         else:

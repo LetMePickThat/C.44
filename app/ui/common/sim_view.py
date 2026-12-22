@@ -55,6 +55,7 @@ from ui import theme
 from truth import engine, geometry as sgeo, propagate as prop, scenario as scn
 from ui.theme.tokens import VIEW_TEXT_PX as _TEXT_PX
 from ui.common.track_names import track_name
+from ui.common.simview.constants import AUTO_RENDER_HZ
 from ui.common.simview.constants import (
     BG_COLOR, CENTRAL, DATA_FONT, DYN, IDENTITY_COLORS, MESH_CACHE_MAX, MESH_RES_DEG, NEAR_TOL, PATH_STRIDE_REGROW,
     PLAY_BAR_LIFT_PX, PLAY_BUTTON_PX, RADAR_KEYS_AT_START, SHIP_COLOR, SPEEDS, TEXT_COLOR, TRACK_SEL, UI_SCALE_START,
@@ -503,7 +504,7 @@ class SimView(EditorMixin,
 
     def _build_plotter(self) -> None:
         """__init__, step 5: the 3D view (plotter), its render dispatcher, mouse observers, manoeuvre node, sky, FPS counter and perf timing."""
-        self.plotter = QtInteractor(self)
+        self.plotter = QtInteractor(self, auto_update=AUTO_RENDER_HZ if AUTO_RENDER_HZ > 0.0 else False)
         self._hub = cu.render_hub(self.plotter)            # the one place that renders, the callbacks before a render
         self.plotter.setMinimumWidth(400)
         # the whole view's least width is the 3D view's, not its playback bar's (~800 px with the time label at its

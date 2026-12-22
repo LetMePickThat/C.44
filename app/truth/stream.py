@@ -28,6 +28,7 @@ Task 1 of RTT-1: in the caller's thread, no worker yet (task 3), no shared memor
 """
 from __future__ import annotations
 
+import sys
 from typing import Callable, Optional
 
 from truth.propagate import LiveSim, Truth
@@ -37,6 +38,20 @@ _RECORD = ("t_log", "r_log", "v_log", "att_q", "t_appear", "t_impact", "t_pn", "
                                                          # (LiveSim's record arrays, kept by a rebuild: truth/shared.py)
 
 
+from infra.params import P as _P  # noqa: E402
+
+STREAM_PARALLEL = bool(_P.get("sim.stream.parallel_kernels"))   # (read at import: a module constant)
+
+
+def _par_min_rows() -> Optional[int]:
+    """(22 December 2026, performance) The rows from which a live stream's run uses the parallel kernels: None (the
+    full computation's sim.parallel_min_rows) when sim.stream.parallel_kernels, else never. A stream advances a
+    second of scenario at a time and then waits: its thousands of short parallel calls a second kept every thread of
+    the pool awake (TEST_MOON_MASS_RAID at x10, 32 logical cores: 882 s of CPU for 62 s of play, the engine's own
+    thread 51 s of them); the kernels give the same bits serial or parallel."""
+    return None if STREAM_PARALLEL else sys.maxsize
+
+
 class TruthStream:
     """The scenario's truth advanced on demand (RTT-1 task 1)."""
 
@@ -44,7 +59,7 @@ class TruthStream:
         self.base_sc = sc                                # the scenario as loaded (the live events not in it)
         self.sc = sc                                     # the scenario run: base_sc with the live events
         self.events: list = []                           # the live events in force (RTT-5a), in their order
-        self.sim = LiveSim(sc)
+        self.sim = LiveSim(sc, par_min_rows=_par_min_rows())
         self.target_supply = None                        # (RV-3) the RV targets' state supplier, re-set on a rebuild
         self.rv_lost = None                              # (RV-4) its lost callback (the self-destruct instants)
         self.duration = self.sim.duration
@@ -153,7 +168,7 @@ class TruthStream:
         from truth import live_events as le
         old = self.sim
         sc = le.apply_all(self.base_sc, events)
-        new = LiveSim(sc, third=old.third)
+        new = LiveSim(sc, third=old.third, par_min_rows=old.par_min_rows)
         ck = old.checkpoint_before(t_change - 1e-6)
         same = [w.id for w in new.rows] == [w.id for w in old.rows]
         if same:

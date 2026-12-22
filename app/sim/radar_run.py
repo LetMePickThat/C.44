@@ -190,6 +190,7 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
                          meta=run_meta, oracle_many=lambda lks: oracle.look_many(lks),
                          oracle_candidates=oracle.candidates, oracle_prepare=oracle.prepare_many,
                          nav_many=navigation.many, nav_matrix_many=navigation.matrices,
+                         nav_states_many=navigation.states,
                          surfaces_at=world.surfaces_at if world is not None else _surfaces_at_fn(sc, truth),
                          own_launches=lambda t: own_launches(oracle.sc, t))   # (ORT: the scenario run, live ones in)
     played = "realtime" if model == "realtime" else ("mission_plans" if plan_set is not None else "light_online")
